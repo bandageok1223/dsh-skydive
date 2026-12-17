@@ -1,0 +1,2160 @@
+/* dsh-skydive helper shell.
+ * Skydive look: glacier-white glass + DeepSeek blue #4D6BFE + ice cyan highlights,
+ * cold white text #F2F5FF, hairline borders and soft blur. The indicator is a small
+ * luminous pearl: porcelain disc, sapphire whale, an orbiting filament with two
+ * stardust motes, state rings for idle / thinking / acting / waiting / error and a
+ * separate voice layer (listening level-swell + speaking pulse). The panel follows
+ * the official light theme by default and flips to dark glass under
+ * body[data-ds-dark-theme]. All shell chrome avoids the old side-dock layout:
+ * the indicator sits at the top center, the panel opens directly below it. */
+
+:root {
+  color-scheme: light;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+
+  /* Skydive palette */
+  --sk-accent: #4D6BFE;
+  --sk-accent-bright: #7FA2FF;
+  --sk-accent-cyan: #A6F3FF;
+  --sk-ice: #E8F7FF;
+  --sk-ice-white: #F8FCFF;
+  --sk-sky: #5EB8FF;
+  --sk-warn: #FFB547;
+  --sk-error: #FF5A5F;
+  --sk-deep: #0B0E17;
+  --sk-ink-on-glass: #F2F5FF;
+  --sk-hairline: rgba(220, 240, 255, 0.22);
+  --sk-glass: linear-gradient(135deg, rgba(23, 38, 76, 0.94) 0%, rgba(12, 22, 48, 0.92) 100%);
+
+  /* Voice visuals. --voice-level is overwritten (0..1) by the preload level stream;
+   * all size formulas keep a non-zero base so level 0 stays a calm visible ring. */
+  --voice-level: 0;
+  --sk-voice-listen: #5ADFFF;
+  --sk-voice-listen-glow: rgba(72, 208, 255, 0.62);
+  --sk-voice-speak: #8FE4FF;
+  --sk-voice-speak-glow: rgba(105, 183, 255, 0.68);
+
+  /* Indicator disc + state ring (light theme; dark overrides below) */
+  --sk-disc-bg:
+    radial-gradient(circle at 32% 24%, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0) 46%),
+    linear-gradient(150deg, #FBFDFF 0%, #EAF3FF 54%, #D9E8FF 100%);
+  --sk-disc-rim: rgba(102, 146, 255, 0.38);
+  /* Outer shadows deliberately stay inside the collapsed window's 12px side /
+   * 6px top transparent margin (downward offset, blur <= 7px) so no aura is
+   * clipped into a square by the OS window bounds. */
+  --sk-disc-shadow: 0 3.5px 7px rgba(20, 44, 103, 0.22), 0 1px 2px rgba(11, 20, 50, 0.14), 0 1px 6px rgba(77, 107, 254, 0.24);
+  --sk-disc-shadow-hover: 0 3.5px 7px rgba(17, 40, 102, 0.26), 0 1px 6px rgba(125, 196, 255, 0.68), 0 1px 5px rgba(77, 107, 254, 0.34);
+  --sk-disc-shadow-drag: 0 4px 7px rgba(13, 34, 88, 0.32), 0 1px 6px rgba(140, 220, 255, 0.78), 0 1px 5px rgba(77, 107, 254, 0.46);
+  --sk-disc-filter-hover: brightness(1.04) saturate(1.06);
+  --sk-whale-filter: drop-shadow(0 1px 2px rgba(35, 66, 165, 0.22)) saturate(1.03);
+  --sk-whale-hover-filter: drop-shadow(0 1.5px 3px rgba(30, 77, 190, 0.24)) saturate(1.08) brightness(1.04);
+  --sk-ring-idle: rgba(95, 157, 255, 0.58);
+  --sk-ring-idle-glow: rgba(77, 140, 255, 0.34);
+  --sk-warn-glow: rgba(255, 181, 71, 0.52);
+  --sk-error-glow: rgba(255, 90, 95, 0.46);
+  --sk-badge-border: #ffffff;
+  --sk-orbit-arc: rgba(118, 196, 255, 0.62);
+  --sk-orbit-arc-soft: rgba(166, 243, 255, 0.18);
+  --sk-orbit-spark: #F8FDFF;
+  --sk-orbit-spark-glow: rgba(111, 193, 255, 0.96);
+
+  /* Panel tokens (light theme; dark overrides below) */
+  --sk-panel-bg: rgba(255, 255, 255, 0.94);
+  --sk-header-scrim: rgba(255, 255, 255, 1);
+  --sk-panel-ink: #101422;
+  --sk-panel-muted: #5b6275;
+  --sk-panel-border: rgba(11, 14, 23, 0.10);
+  --sk-panel-shadow: 0 18px 48px rgba(11, 14, 23, 0.20), 0 2px 8px rgba(11, 14, 23, 0.08);
+  --sk-input-bg: rgba(11, 14, 23, 0.05);
+  --sk-surface-2: rgba(11, 14, 23, 0.05);
+  --sk-surface-hover: rgba(11, 14, 23, 0.09);
+  --sk-accent-soft: rgba(77, 107, 254, 0.12);
+  --sk-voice-bg: rgba(244, 249, 255, 0.94);
+  --sk-voice-border: rgba(83, 141, 255, 0.20);
+  --sk-voice-ink: #284A94;
+  --sk-voice-shadow: 0 6px 18px rgba(48, 89, 180, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.86);
+
+  /* Geometry (main process overwrites indicator/panel vars through applyLayout) */
+  --ball: 48px;
+  --chrome: 12px;
+  --indicator-top: 6px;
+  --indicator-left: calc(50% - var(--ball) / 2);
+  --pill-extra: 184px;
+  --panel-top: 62px;
+  --panel-height: 420px;
+  --panel-radius: 20px;
+  --selection-chip: 28px;
+  --lasso-chip: 60px;
+  --composer-height-min: 44px;
+  --composer-height: var(--composer-height-min);
+  --prompt-line: 20px;
+  --prompt-pad: 10px;
+  --composer-max: calc(var(--composer-height-min) + var(--prompt-line) * 3);
+
+  /* Legacy aliases: shell chrome / agent chips */
+  --black: #101422;
+  --white: #ffffff;
+  --input-bg: rgba(11, 14, 23, 0.05);
+  --border: rgba(11, 14, 23, 0.14);
+  --pin: #6b7280;
+  --error: #d64545;
+  --agent-c0: #3573d0;
+  --agent-c1: #0f9b8e;
+  --agent-c2: #d9730d;
+  --agent-c3: #7a5af5;
+  --agent-remote: #d43f8d;
+}
+
+body[data-ds-dark-theme] {
+  color-scheme: dark;
+  --sk-panel-bg: rgba(11, 14, 23, 0.86);
+  --sk-header-scrim: rgba(11, 14, 23, 1);
+  --sk-panel-ink: #F2F5FF;
+  --sk-panel-muted: #98a2b8;
+  --sk-panel-border: rgba(255, 255, 255, 0.14);
+  --sk-panel-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+  --sk-input-bg: rgba(255, 255, 255, 0.08);
+  --sk-surface-2: rgba(255, 255, 255, 0.06);
+  --sk-surface-hover: rgba(255, 255, 255, 0.12);
+  --sk-accent-soft: rgba(77, 107, 254, 0.22);
+  --sk-voice-bg: rgba(19, 34, 68, 0.88);
+  --sk-voice-border: rgba(130, 205, 255, 0.24);
+  --sk-voice-ink: #C7E6FF;
+  --sk-voice-shadow: 0 8px 22px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --sk-disc-bg:
+    radial-gradient(circle at 32% 24%, rgba(133, 180, 255, 0.38) 0%, rgba(133, 180, 255, 0) 46%),
+    linear-gradient(150deg, #1c2748 0%, #131D39 52%, #0B0E17 100%);
+  --sk-disc-rim: rgba(146, 199, 255, 0.42);
+  --sk-disc-shadow: 0 3.5px 7px rgba(0, 0, 0, 0.46), 0 1px 6px rgba(77, 140, 255, 0.40);
+  --sk-disc-shadow-hover: 0 3.5px 7px rgba(0, 0, 0, 0.46), 0 1px 6px rgba(132, 218, 255, 0.72), 0 1px 5px rgba(77, 130, 255, 0.42);
+  --sk-disc-shadow-drag: 0 4px 7px rgba(0, 0, 0, 0.52), 0 1px 6px rgba(150, 230, 255, 0.82), 0 1px 5px rgba(77, 140, 255, 0.54);
+  --sk-disc-filter-hover: brightness(1.12) saturate(1.08);
+  --sk-whale-filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.42)) brightness(1.10) saturate(1.12);
+  --sk-whale-hover-filter: drop-shadow(0 1.5px 3px rgba(0, 0, 0, 0.35)) brightness(1.16) saturate(1.15);
+  --sk-ring-idle: rgba(145, 201, 255, 0.72);
+  --sk-ring-idle-glow: rgba(111, 178, 255, 0.48);
+  --sk-warn-glow: rgba(255, 181, 71, 0.56);
+  --sk-error-glow: rgba(255, 90, 95, 0.50);
+  --sk-orbit-arc: rgba(125, 218, 255, 0.76);
+  --sk-orbit-arc-soft: rgba(170, 232, 255, 0.20);
+  --sk-orbit-spark: #F4FCFF;
+  --sk-orbit-spark-glow: rgba(120, 222, 255, 0.96);
+  --sk-badge-border: #0B0E17;
+  --black: #F2F5FF;
+  --white: #0B0E17;
+  --input-bg: rgba(255, 255, 255, 0.08);
+  --border: rgba(255, 255, 255, 0.14);
+  --pin: #98a2b8;
+  --error: #FF5A5F;
+  --agent-c0: #6ea8ff;
+  --agent-c1: #45d0c2;
+  --agent-c2: #ffb066;
+  --agent-c3: #b39cff;
+  --agent-remote: #ff7ac6;
+}
+
+/* Per-state orbit palette: the stardust warms for waiting and dims for error. */
+body[data-state="waiting"] {
+  --sk-orbit-arc: rgba(255, 207, 136, 0.74);
+  --sk-orbit-arc-soft: rgba(255, 190, 104, 0.22);
+  --sk-orbit-spark: #FFF6E4;
+  --sk-orbit-spark-glow: rgba(255, 188, 93, 0.94);
+}
+
+body[data-state="error"] {
+  --sk-orbit-arc: rgba(255, 137, 145, 0.55);
+  --sk-orbit-arc-soft: rgba(255, 90, 95, 0.16);
+  --sk-orbit-spark: #FFEAEC;
+  --sk-orbit-spark-glow: rgba(255, 107, 114, 0.85);
+}
+
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Transcript prose selects and copies like the main window. */
+#transcript {
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: auto;
+}
+
+#transcript button {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ── Top-center indicator ─────────────────────────────────────────────── */
+
+#indicator {
+  position: absolute;
+  z-index: 5;
+  top: var(--indicator-top);
+  left: var(--indicator-left);
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: var(--ball);
+  height: var(--ball);
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  transition: width 160ms ease, background 160ms ease, box-shadow 160ms ease;
+}
+
+/* Hover capsule: status line + quick stop, circle keeps its left edge.
+ * The hairline is an inset shadow so the collapsed circle is not shifted 1px by
+ * a transparent border. */
+body.pill:not(.expanded) #indicator {
+  width: calc(var(--ball) + var(--pill-extra));
+  background: var(--sk-glass);
+  box-shadow:
+    inset 0 0 0 1px var(--sk-hairline),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 10px 26px rgba(7, 18, 46, 0.38),
+    0 0 20px rgba(77, 107, 254, 0.18);
+  -webkit-backdrop-filter: blur(24px) saturate(1.35);
+  backdrop-filter: blur(24px) saturate(1.35);
+}
+
+/* Near the work area's right edge the capsule grows leftwards instead, so the
+ * status line and quick-stop never leave the window. */
+body.pill[data-pill-side="left"]:not(.expanded) #indicator {
+  left: calc(var(--indicator-left) - var(--pill-extra));
+  flex-direction: row-reverse;
+}
+
+body.pill[data-pill-side="left"]:not(.expanded) #status-line {
+  margin-left: 12px;
+  margin-right: 10px;
+}
+
+#ball {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--ball);
+  height: var(--ball);
+  /* The disc carries the glacier-porcelain backdrop; the whale sits inside with
+   * a 3px rim at 48px so the state ring has room outside it. */
+  padding: calc(var(--ball) * 0.0625);
+  overflow: visible;
+  border: 0;
+  border-radius: 50%;
+  background: var(--sk-disc-bg);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.94),
+    inset 0 -2px 4px rgba(98, 143, 255, 0.10),
+    inset 0 0 0 1px var(--sk-disc-rim),
+    var(--sk-disc-shadow);
+  cursor: grab;
+  outline: none;
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 220ms ease, filter 180ms ease;
+}
+
+#ball:active {
+  cursor: grabbing;
+  transform: scale(0.955);
+  transition-duration: 90ms;
+  filter: brightness(0.99);
+}
+
+/* Hover lifts, brightens and enlarges a touch. The pill form gets the same
+ * lifted disc, which makes the quick-stop capsule feel alive instead of flat. */
+#ball:hover,
+body.pill:not(.expanded) #ball {
+  transform: translateY(-0.5px) scale(1.035);
+  filter: var(--sk-disc-filter-hover);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.94),
+    inset 0 -2px 4px rgba(98, 143, 255, 0.10),
+    inset 0 0 0 1px var(--sk-disc-rim),
+    var(--sk-disc-shadow-hover);
+}
+
+body.dragging #ball {
+  cursor: grabbing;
+  transform: translateY(-1px) scale(1.045);
+  filter: brightness(1.05) saturate(1.08);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.98),
+    inset 0 0 0 1px var(--sk-disc-rim),
+    var(--sk-disc-shadow-drag);
+  transition-duration: 120ms;
+}
+
+#ball:focus-visible {
+  box-shadow:
+    inset 0 0 0 1px var(--sk-disc-rim),
+    0 0 0 2px var(--sk-accent-bright),
+    var(--sk-disc-shadow);
+}
+
+#ball-shine {
+  position: absolute;
+  inset: 3px;
+  z-index: 3;
+  border-radius: 50%;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 30% 21%, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0) 31%),
+    linear-gradient(148deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0) 42%, rgba(119, 196, 255, 0.13) 100%);
+  mix-blend-mode: screen;
+}
+
+body[data-ds-dark-theme] #ball-shine {
+  opacity: 0.62;
+}
+
+#ball-avatar {
+  position: relative;
+  z-index: 4;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  pointer-events: none;
+  transform-origin: 50% 54%;
+  transition: transform 90ms linear;
+  will-change: transform;
+}
+
+#ball-gif {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  pointer-events: none;
+  transform-origin: 50% 54%;
+  filter: var(--sk-whale-filter);
+  transition: filter 180ms ease;
+  will-change: transform;
+}
+
+#ball:hover #ball-gif,
+body.pill:not(.expanded) #ball-gif {
+  filter: var(--sk-whale-hover-filter);
+}
+
+#ball-ring {
+  position: absolute;
+  inset: -3px;
+  z-index: 2;
+  border-radius: 50%;
+  pointer-events: none;
+  box-sizing: border-box;
+}
+
+/* ── Skydiveiting stardust ─────────────────────────────────────────────────── */
+
+#ball-orbit {
+  position: absolute;
+  inset: -4px;
+  z-index: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: sk-orbit 9.6s linear infinite;
+  will-change: transform;
+}
+
+/* A thin conic filament: a short blue-cyan arc fading to nothing. The mask
+ * keeps only a ~1px orbit line so it reads as light, never as a second ring. */
+#ball-orbit::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 32deg,
+    rgba(166, 243, 255, 0) 0deg 48deg,
+    var(--sk-orbit-arc) 128deg,
+    var(--sk-orbit-arc-soft) 174deg,
+    rgba(77, 107, 254, 0) 236deg 360deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 1.35px), #000 calc(100% - 0.9px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 1.35px), #000 calc(100% - 0.9px));
+}
+
+#ball-orbit .orbit-spark {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  background: var(--sk-orbit-spark);
+  box-shadow: 0 0 2px #ffffff, 0 0 4px var(--sk-orbit-spark-glow);
+}
+
+#ball-orbit .orbit-spark:first-child {
+  top: -1.5px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+}
+
+#ball-orbit .orbit-spark:last-child {
+  right: 10%;
+  bottom: 7%;
+  width: 2.5px;
+  height: 2.5px;
+  opacity: 0.8;
+}
+
+/* ── Five states ───────────────────────────────────────────────────────── */
+
+/* idle: pale sapphire hairline breathing slowly, whale adrift on a 4.4s float;
+ * the orbit turns lazily and the sparks twinkle quietly. */
+body[data-state="idle"] #ball-ring {
+  border: 2px solid var(--sk-ring-idle);
+  box-shadow: 0 0 4px var(--sk-ring-idle-glow), inset 0 0 3px rgba(220, 246, 255, 0.38);
+  animation: sk-breathe 4.2s ease-in-out infinite;
+}
+body[data-state="idle"] #ball-gif {
+  animation: sk-float 4.4s ease-in-out infinite;
+}
+body[data-state="idle"] #ball-orbit {
+  animation: sk-orbit 9.6s linear infinite;
+}
+
+/* thinking: a bright rotating conic timer ring (1.15s) + faster orbiting motes,
+ * while the whale keeps a gentle float. */
+body[data-state="thinking"] #ball-ring {
+  inset: -4px;
+  border: 0;
+  background: conic-gradient(from 0deg,
+    rgba(77, 107, 254, 0) 0deg,
+    rgba(127, 162, 255, 0.16) 46deg,
+    #4D6BFE 138deg,
+    #6CA5FF 188deg,
+    #7FA2FF 228deg,
+    #A6F3FF 286deg,
+    #F2FBFF 324deg,
+    rgba(166, 243, 255, 0) 360deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3.2px), #000 calc(100% - 2.8px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3.2px), #000 calc(100% - 2.8px));
+  animation: sk-spin 1.15s linear infinite;
+  filter: drop-shadow(0 0 2px rgba(127, 190, 255, 0.80));
+}
+body[data-state="thinking"] #ball {
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.94),
+    inset 0 -2px 4px rgba(98, 143, 255, 0.10),
+    inset 0 0 0 1px var(--sk-disc-rim),
+    var(--sk-disc-shadow),
+    0 1px 6px rgba(77, 107, 254, 0.46),
+    0 1px 5px rgba(112, 186, 255, 0.30);
+}
+body[data-state="thinking"] #ball-gif {
+  animation: sk-float 2.9s ease-in-out infinite;
+}
+body[data-state="thinking"] #ball-orbit {
+  animation: sk-orbit 2.4s linear infinite;
+  opacity: 1;
+}
+
+/* acting: the ring accelerates to 0.72s and thickens, a second sky-cyan halo
+ * expands outward, the glow breathes at 1.25s and the whale swims. */
+body[data-state="acting"] #ball-ring {
+  inset: -4.5px;
+  border: 0;
+  background: conic-gradient(from 0deg,
+    rgba(77, 107, 254, 0) 0deg,
+    #4D6BFE 52deg,
+    #608CFF 112deg,
+    #7FA2FF 158deg,
+    #A6F3FF 212deg,
+    #DDF8FF 250deg,
+    #FFFFFF 266deg,
+    #A6F3FF 286deg,
+    #5B8DFF 322deg,
+    rgba(77, 107, 254, 0.06) 360deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3.8px), #000 calc(100% - 3.2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3.8px), #000 calc(100% - 3.2px));
+  animation: sk-spin 0.72s linear infinite;
+  filter: drop-shadow(0 0 1.6px rgba(140, 222, 255, 0.90));
+}
+body[data-state="acting"] #ball {
+  animation: sk-acting-glow 1.25s ease-in-out infinite;
+}
+body[data-state="acting"] #ball::after {
+  animation: sk-halo 1.35s ease-out infinite;
+}
+body[data-state="acting"] #ball-gif {
+  animation: sk-swim 1.35s ease-in-out infinite;
+}
+body[data-state="acting"] #ball-orbit {
+  animation: sk-orbit 1.3s linear infinite;
+  opacity: 1;
+}
+
+/* Soft outer pulse that only appears while acting. Sits at z0 above the disc
+ * background and below the orbit / ring / whale layers. */
+#ball::after {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  box-sizing: border-box;
+  border: 1.8px solid rgba(114, 206, 255, 0.58);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* waiting: warm amber ring and pulsing badge; the orbit slows and turns gold. */
+body[data-state="waiting"] #ball-ring {
+  border: 2.5px solid var(--sk-warn);
+  box-shadow: 0 0 4px var(--sk-warn-glow), inset 0 0 3px rgba(255, 236, 200, 0.30);
+  animation: sk-warn-pulse 2.4s ease-in-out infinite;
+}
+body[data-state="waiting"] #ball-orbit {
+  animation: sk-orbit 8s linear infinite;
+  opacity: 0.9;
+}
+
+/* error: static red ring, dimmed stardust, no motion. */
+body[data-state="error"] #ball-ring {
+  border: 2.5px solid var(--sk-error);
+  box-shadow: 0 0 4px var(--sk-error-glow), inset 0 0 0 1px rgba(255, 214, 216, 0.16);
+  animation: none;
+}
+body[data-state="error"] #ball-orbit {
+  animation: none;
+  opacity: 0.42;
+}
+
+#ball-badge {
+  display: none;
+  position: absolute;
+  z-index: 7;
+  top: -1px;
+  right: -1px;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--sk-badge-border);
+  background: radial-gradient(circle at 35% 30%, #FFF6E0 0%, #FFD188 36%, var(--sk-warn) 78%);
+  box-shadow: 0 0 5px rgba(255, 181, 71, 0.72);
+  pointer-events: none;
+}
+
+body[data-state="waiting"] #ball-badge {
+  display: block;
+  animation: sk-badge-pulse 1.8s ease-in-out infinite;
+}
+
+/* ── Voice layer: listening swell + speaking pulse ─────────────────────── */
+
+/* Outer cyan halo is independent of the five state rings. While thinking or
+ * acting its z-index keeps it beneath the rotating state ring, so the work
+ * spin stays readable; during speech its pulse grows beyond that ring. */
+#voice-ring {
+  position: absolute;
+  inset: -4px;
+  z-index: 1;
+  box-sizing: border-box;
+  border: 1.4px solid transparent;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(calc(1 + var(--voice-level, 0) * 0.035));
+  transition: transform 90ms linear, opacity 180ms ease;
+  will-change: transform, opacity;
+}
+
+#voice-wave {
+  position: absolute;
+  left: 50%;
+  bottom: -1px;
+  z-index: 6;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5px;
+  box-sizing: border-box;
+  width: 18px;
+  height: 9px;
+  padding: 0 2px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: rgba(17, 38, 88, 0.82);
+  box-shadow:
+    0 0 0 1px rgba(219, 245, 255, 0.62),
+    0 2px 5px rgba(13, 32, 86, 0.28),
+    0 0 8px var(--sk-voice-listen-glow);
+  pointer-events: none;
+}
+
+#voice-wave i {
+  display: block;
+  width: 1.8px;
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #FFFFFF 0%, #7FE4FF 100%);
+  transform-origin: 50% 50%;
+  opacity: 0.92;
+}
+
+/* Listening: calm cyan breathing glow with the ring scale driven by the live
+ * microphone level (level 0 is still a full-size ring at scale 1). */
+body[data-voice-state="listening"] #voice-ring {
+  visibility: visible;
+  border-color: var(--sk-voice-listen);
+  box-shadow:
+    0 0 1.2px var(--sk-voice-listen-glow),
+    inset 0 0 5px rgba(178, 244, 255, 0.42);
+  animation: sk-listen-glow 2.2s ease-in-out infinite;
+}
+
+body[data-voice-state="listening"] #voice-wave {
+  display: flex;
+}
+
+body[data-voice-state="listening"] #voice-wave i {
+  animation: sk-eq 0.92s ease-in-out infinite;
+}
+
+body[data-voice-state="listening"] #voice-wave i:nth-child(1) { animation-delay: -0.42s; }
+body[data-voice-state="listening"] #voice-wave i:nth-child(2) { animation-delay: -0.16s; }
+body[data-voice-state="listening"] #voice-wave i:nth-child(3) { animation-delay: -0.30s; }
+
+body[data-voice-state="listening"] #ball-avatar {
+  transform: scale(calc(1 + var(--voice-level, 0) * 0.022));
+}
+
+/* Speaking: bright ice-blue pulse at 0.78s, livelier waveform bars and a tiny
+ * beat on the whale wrapper. The state ring (thinking/acting) keeps spinning. */
+body[data-voice-state="speaking"] #voice-ring {
+  visibility: visible;
+  border-color: var(--sk-voice-speak);
+  box-shadow:
+    0 0 1.2px var(--sk-voice-speak-glow),
+    inset 0 0 6px rgba(220, 248, 255, 0.48);
+  animation: sk-speak-pulse 0.78s ease-in-out infinite;
+}
+
+body[data-voice-state="speaking"] #voice-wave {
+  display: flex;
+  box-shadow:
+    0 0 0 1px rgba(225, 248, 255, 0.72),
+    0 2px 5px rgba(13, 32, 86, 0.28),
+    0 0 10px var(--sk-voice-speak-glow);
+}
+
+body[data-voice-state="speaking"] #voice-wave i {
+  animation: sk-eq-speak 0.64s ease-in-out infinite;
+}
+
+body[data-voice-state="speaking"] #voice-wave i:nth-child(1) { animation-delay: -0.36s; }
+body[data-voice-state="speaking"] #voice-wave i:nth-child(2) { animation-delay: -0.12s; }
+body[data-voice-state="speaking"] #voice-wave i:nth-child(3) { animation-delay: -0.24s; }
+
+body[data-voice-state="speaking"] #ball-avatar {
+  animation: sk-voice-beat 0.78s ease-in-out infinite;
+}
+
+/* The hover capsule and open panel already carry the lasso satellite / caption
+ * bars; keep the bottom of the disc clean there. */
+body.pill #voice-wave,
+body.expanded #voice-wave {
+  display: none;
+}
+
+/* ── Skydive keyframes ─────────────────────────────────────────────────────── */
+
+@keyframes sk-orbit {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes sk-breathe {
+  0%, 100% { opacity: 0.58; transform: scale(0.985); }
+  50% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes sk-float {
+  0%, 100% { transform: translateY(0.25px) rotate(-1deg) scale(1); }
+  50% { transform: translateY(-1.1px) rotate(1.2deg) scale(1.035); }
+}
+
+@keyframes sk-swim {
+  0%, 100% { transform: translateX(-0.9px) translateY(0.2px) rotate(-4deg) scale(1.025); }
+  50% { transform: translateX(0.9px) translateY(-0.7px) rotate(4deg) scale(1.065); }
+}
+
+@keyframes sk-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes sk-acting-glow {
+  0%, 100% {
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.94),
+      inset 0 0 0 1px var(--sk-disc-rim),
+      var(--sk-disc-shadow),
+      0 1px 6px rgba(77, 107, 254, 0.40),
+      0 1px 5px rgba(115, 205, 255, 0.20);
+  }
+  50% {
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.96),
+      inset 0 0 0 1px var(--sk-disc-rim),
+      var(--sk-disc-shadow),
+      0 1px 6px rgba(77, 140, 255, 0.62),
+      0 1px 6px rgba(115, 220, 255, 0.34);
+  }
+}
+
+@keyframes sk-halo {
+  0% { transform: scale(0.98); opacity: 0.72; }
+  65% { opacity: 0.18; }
+  100% { transform: scale(1.24); opacity: 0; }
+}
+
+@keyframes sk-warn-pulse {
+  0%, 100% { opacity: 0.76; filter: brightness(0.97); }
+  50% { opacity: 1; filter: brightness(1.10); }
+}
+
+@keyframes sk-badge-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.2); }
+}
+
+@keyframes sk-listen-glow {
+  0%, 100% { opacity: 0.52; filter: brightness(0.96); }
+  50% { opacity: 0.96; filter: brightness(1.18); }
+}
+
+@keyframes sk-speak-pulse {
+  0%, 100% {
+    opacity: 0.62;
+    transform: scale(calc(1 + var(--voice-level, 0) * 0.025));
+  }
+  38% {
+    opacity: 1;
+    transform: scale(calc(1.03 + var(--voice-level, 0) * 0.02));
+  }
+  68% {
+    opacity: 0.82;
+    transform: scale(calc(1.012 + var(--voice-level, 0) * 0.022));
+  }
+}
+
+@keyframes sk-voice-beat {
+  0%, 100% { transform: scale(1); }
+  42% { transform: scale(1.035); }
+  68% { transform: scale(1.012); }
+}
+
+@keyframes sk-eq {
+  0%, 100% { transform: scaleY(0.55); opacity: 0.62; }
+  50% { transform: scaleY(1.35); opacity: 1; }
+}
+
+@keyframes sk-eq-speak {
+  0%, 100% { transform: scaleY(0.5); opacity: 0.7; }
+  50% { transform: scaleY(2.15); opacity: 1; }
+}
+
+#status-line {
+  display: none;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-left: 10px;
+  margin-right: 12px;
+  color: var(--sk-ink-on-glass);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.pill:not(.expanded) #status-line {
+  display: block;
+}
+
+#stop {
+  display: none;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: 0 8px 0 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--sk-ink-on-glass);
+  cursor: pointer;
+}
+
+#stop:hover {
+  background: rgba(255, 90, 95, 0.85);
+}
+
+#stop[hidden] {
+  display: none;
+}
+
+#stop svg,
+#panel-stop svg {
+  width: 14px;
+  height: 14px;
+}
+
+body.pill:not(.expanded) #stop:not([hidden]) {
+  display: inline-flex;
+}
+
+/* ── Panel ────────────────────────────────────────────────────────────── */
+
+#panel {
+  position: absolute;
+  z-index: 3;
+  top: var(--panel-top);
+  left: var(--chrome);
+  right: var(--chrome);
+  height: var(--panel-height);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 0 14px calc(var(--composer-height) + 18px);
+  color: var(--sk-panel-ink);
+  background: var(--sk-panel-bg);
+  border: 1px solid var(--sk-panel-border);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--sk-panel-shadow);
+  -webkit-backdrop-filter: blur(24px) saturate(1.2);
+  backdrop-filter: blur(24px) saturate(1.2);
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition: opacity 120ms ease-out, transform 120ms ease-out;
+}
+
+#panel[hidden] {
+  display: none;
+}
+
+body.expanded #panel {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+/* The transcript scrolls under the 42px header band; a scrim hides the rows there so
+ * no text bleeds through the translucent header chips and buttons. */
+#panel::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 52px;
+  border-radius: var(--panel-radius) var(--panel-radius) 0 0;
+  background: linear-gradient(180deg, var(--sk-header-scrim) 0%, var(--sk-header-scrim) 76%, transparent 100%);
+  pointer-events: none;
+  z-index: 7;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #panel,
+  #indicator,
+  #voice-caption {
+    transition: none;
+    animation: none;
+  }
+  #ball,
+  #ball-gif,
+  #ball-avatar,
+  #voice-ring {
+    transition: none;
+  }
+  body[data-state="idle"] #ball-ring,
+  body[data-state="thinking"] #ball-ring,
+  body[data-state="acting"] #ball-ring,
+  body[data-state="waiting"] #ball-ring,
+  body[data-state="idle"] #ball-gif,
+  body[data-state="thinking"] #ball-gif,
+  body[data-state="acting"] #ball-gif,
+  body[data-state="acting"] #ball,
+  body[data-state="acting"] #ball::after,
+  body[data-state="waiting"] #ball-badge,
+  #ball-orbit,
+  body[data-voice-state="listening"] #voice-ring,
+  body[data-voice-state="speaking"] #voice-ring,
+  body[data-voice-state="speaking"] #ball-avatar,
+  #voice-wave i,
+  #voice-caption-bars i {
+    animation: none;
+  }
+}
+
+/* Selecting a lasso region hides the panel while the user draws. */
+body.lassoing #panel {
+  visibility: hidden;
+}
+
+/* Header controls park at the top of the panel, above the transcript. */
+#history,
+#new-conversation,
+#panel-stop,
+#permission {
+  position: absolute;
+  top: 12px;
+  z-index: 8;
+}
+
+#history,
+#new-conversation,
+#panel-stop {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  color: var(--sk-panel-ink);
+  background: var(--sk-surface-2);
+  cursor: pointer;
+}
+
+#history:hover,
+#new-conversation:hover,
+#panel-stop:hover {
+  background: var(--sk-surface-hover);
+}
+
+#history {
+  left: 12px;
+}
+
+#new-conversation {
+  right: 12px;
+  font-size: 18px;
+  line-height: 1;
+}
+
+#panel-stop {
+  right: 48px;
+  background: rgba(255, 90, 95, 0.16);
+  color: var(--sk-error);
+}
+
+#panel-stop:hover {
+  background: rgba(255, 90, 95, 0.3);
+}
+
+#panel-stop[hidden] {
+  display: none;
+}
+
+#history svg {
+  width: 16px;
+  height: 16px;
+}
+
+#permission {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+#permission-button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 150px;
+  height: 28px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 999px;
+  padding: 0 10px;
+  color: var(--sk-panel-ink);
+  background: var(--sk-surface-2);
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+#permission-button:hover {
+  background: var(--sk-surface-hover);
+}
+
+#permission-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#permission-button svg {
+  flex: none;
+  width: 10px;
+  height: 10px;
+}
+
+#permission-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  z-index: 3;
+  transform: translateX(-50%);
+  margin: 0;
+  border: 1px solid var(--sk-panel-border);
+  border-radius: 12px;
+  padding: 4px;
+  list-style: none;
+  background: var(--sk-panel-bg);
+  box-shadow: 0 8px 24px rgba(11, 14, 23, 0.22);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+}
+
+#permission-menu button {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
+  padding: 6px 10px;
+  color: var(--sk-panel-ink);
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.3;
+  text-align: left;
+  white-space: nowrap;
+}
+
+#permission-menu button:hover,
+#permission-menu button[aria-selected="true"] {
+  background: var(--sk-surface-hover);
+}
+
+/* ── Bookmark strip (kept for the legacy agents message) ──────────────── */
+
+#agent-strip {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  box-sizing: border-box;
+  padding: 46px 0 6px;
+  max-height: 96px;
+  overflow: auto;
+  scrollbar-width: none;
+}
+
+#agent-strip[hidden] {
+  display: none;
+}
+
+#agent-strip:not([hidden]) + #transcript {
+  padding-top: 4px;
+}
+
+.agent-chip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  flex: none;
+  width: 64px;
+  max-width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--sk-panel-border);
+  border-left: 3px solid var(--agent-color, var(--pin));
+  border-radius: 10px;
+  background: var(--sk-surface-2);
+  color: var(--sk-panel-ink);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  transition: width 160ms ease 200ms;
+}
+
+.agent-chip:hover,
+.agent-chip:focus-within {
+  width: 100%;
+  transition-delay: 0ms;
+}
+
+.agent-chip-open {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.agent-chip-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--agent-color, var(--pin));
+}
+
+.agent-chip[data-state="stopped"] .agent-chip-status {
+  color: var(--pin);
+}
+
+.agent-chip[data-state="ended"] .agent-chip-status {
+  color: var(--error);
+}
+
+.agent-spinner {
+  width: 11px;
+  height: 11px;
+  box-sizing: border-box;
+  border: 2px solid color-mix(in srgb, var(--agent-color, var(--pin)) 30%, transparent);
+  border-top-color: var(--agent-color, var(--pin));
+  border-radius: 50%;
+  animation: agent-spin 900ms linear infinite;
+}
+
+@keyframes agent-spin {
+  to { transform: rotate(360deg); }
+}
+
+.agent-chip-time {
+  flex: none;
+  font-size: 11px;
+  color: var(--sk-panel-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.agent-chip-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.agent-chip:hover .agent-chip-name,
+.agent-chip:focus-within .agent-chip-name {
+  opacity: 1;
+}
+
+.agent-chip-dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--sk-panel-muted);
+  cursor: pointer;
+}
+
+.agent-chip-dismiss:hover,
+.agent-chip-dismiss:focus-visible {
+  background: color-mix(in srgb, var(--sk-error) 14%, transparent);
+  color: var(--sk-error);
+}
+
+.agent-chip[data-dismiss="true"]:not(:hover):not(:focus-within) .agent-chip-time {
+  display: none;
+}
+
+/* ── Scrollable panel contents ────────────────────────────────────────── */
+
+#transcript,
+#history-list,
+#question {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 42px;
+  padding-bottom: 4px;
+}
+
+#question {
+  flex: 0 0 auto;
+  max-height: 55%;
+}
+
+#approval {
+  flex: 0 0 auto;
+  max-height: 65%;
+  overflow: auto;
+  padding-top: 42px;
+}
+
+#transcript iframe {
+  display: block;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  background: transparent;
+}
+
+#transcript[hidden],
+#history-list[hidden],
+#question[hidden],
+#approval[hidden] {
+  display: none;
+}
+
+#transcript-jump {
+  position: absolute;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border: 1px solid var(--sk-panel-border);
+  border-radius: 999px;
+  background: var(--sk-panel-bg);
+  color: var(--sk-panel-ink);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  box-shadow: 0 4px 14px rgba(11, 14, 23, 0.16);
+  cursor: pointer;
+}
+
+#transcript-jump:hover {
+  background: var(--sk-surface-hover);
+}
+
+#transcript-jump[hidden] {
+  display: none;
+}
+
+.history-row {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--sk-panel-border);
+  border-radius: 14px;
+  padding: 10px 14px;
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--sk-panel-ink);
+  background: transparent;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.history-row:hover {
+  background: var(--sk-surface-hover);
+}
+
+.history-row.current {
+  border-color: var(--sk-accent);
+  background: var(--sk-accent-soft);
+}
+
+.history-empty {
+  margin: 0;
+  font-size: 13px;
+  color: var(--sk-panel-muted);
+}
+
+#status {
+  flex: none;
+  margin: 6px 2px 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--sk-panel-muted);
+  overflow-wrap: anywhere;
+}
+
+#hint {
+  position: absolute;
+  /* Above the header scrim (#panel::before, z-index 7) and the header controls (8):
+   * hints sit in the top band of the panel and must stay readable there. */
+  z-index: 9;
+  top: 48px;
+  left: 50%;
+  max-width: calc(100% - 40px);
+  box-sizing: border-box;
+  transform: translateX(-50%);
+  margin: 0;
+  border: 1px solid var(--sk-panel-border);
+  border-radius: 999px;
+  padding: 7px 14px;
+  color: var(--sk-panel-ink);
+  background: var(--sk-panel-bg);
+  box-shadow: 0 6px 18px rgba(11, 14, 23, 0.2);
+  font-size: 11px;
+  line-height: 1.3;
+  text-align: center;
+}
+
+#hint[hidden] {
+  display: none;
+}
+
+body.work-locked #history,
+body.work-locked #new-conversation {
+  opacity: 0.45;
+}
+
+/* ── Composer ─────────────────────────────────────────────────────────── */
+
+#composer {
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  left: 12px;
+  right: 12px;
+  bottom: 10px;
+  height: var(--composer-height);
+  padding: 0 12px;
+  border: 1px solid var(--sk-panel-border);
+  border-radius: calc(var(--composer-height) / 2);
+  background: var(--sk-input-bg);
+    transition: height 120ms ease;
+}
+
+#composer:focus-within {
+  border-color: var(--sk-accent);
+  box-shadow: 0 0 0 3px var(--sk-accent-soft);
+}
+
+#input-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+#prompt {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border: 0;
+  padding: var(--prompt-pad) 4px;
+  color: var(--sk-panel-ink);
+  background: transparent;
+  outline: none;
+  font: inherit;
+  font-size: 13px;
+  line-height: var(--prompt-line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+#prompt.prompt-empty::after {
+  content: attr(data-placeholder);
+  color: var(--sk-panel-muted);
+  line-height: calc(var(--composer-height-min) - 2 * var(--prompt-pad));
+}
+
+body.running #composer,
+body.asking #composer,
+body.tcc-gating #composer,
+body.running #selection-chip,
+body.asking #selection-chip,
+body.tcc-gating #selection-chip {
+  visibility: hidden;
+}
+
+/* ── Attachment chips above the composer ──────────────────────────────── */
+
+#selection-chip,
+#lasso-chip {
+  position: absolute;
+  z-index: 2;
+  left: 14px;
+  right: 14px;
+  bottom: calc(var(--composer-height) + 18px);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  color: var(--sk-panel-muted);
+  background: var(--sk-surface-2);
+  border: 1px solid var(--sk-panel-border);
+  border-radius: 16px;
+}
+
+#selection-chip {
+  height: var(--selection-chip);
+  border-radius: 999px;
+}
+
+#lasso-chip {
+  height: var(--lasso-chip);
+  padding: 6px;
+}
+
+#selection-chip[hidden],
+#lasso-chip[hidden] {
+  display: none;
+}
+
+body.has-lasso-chip #selection-chip {
+  bottom: calc(var(--composer-height) + 18px + var(--lasso-chip) + 6px);
+}
+
+body.has-selection-chip #panel {
+  padding-bottom: calc(var(--composer-height) + 18px + var(--selection-chip) + 8px);
+}
+
+body.has-lasso-chip #panel {
+  padding-bottom: calc(var(--composer-height) + 18px + var(--lasso-chip) + 8px);
+}
+
+body.has-lasso-chip.has-selection-chip #panel {
+  padding-bottom: calc(var(--composer-height) + 18px + var(--lasso-chip) + var(--selection-chip) + 14px);
+}
+
+/* ── Voice caption (minimal listening hint / final spoken prompt) ──────── */
+
+/* One quiet glass line above the composer. It never enters the transcript and
+ * never replaces the real user bubble; it is a transient visual echo. */
+#voice-caption {
+  position: absolute;
+  z-index: 4;
+  left: 14px;
+  right: 14px;
+  bottom: calc(var(--composer-height) + 18px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 30px;
+  padding: 0 11px 0 9px;
+  border: 1px solid var(--sk-voice-border);
+  border-radius: 12px;
+  color: var(--sk-voice-ink);
+  background: var(--sk-voice-bg);
+  box-shadow: var(--sk-voice-shadow);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  backdrop-filter: blur(16px) saturate(1.3);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.015em;
+  pointer-events: none;
+  animation: sk-caption-in 180ms ease-out;
+}
+
+#voice-caption[hidden] {
+  display: none;
+}
+
+#voice-caption[data-source="prompt"] {
+  color: var(--sk-panel-ink);
+  border-color: color-mix(in srgb, var(--sk-accent) 26%, transparent);
+}
+
+#voice-caption-bars {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  width: 14px;
+  height: 12px;
+}
+
+#voice-caption-bars i {
+  display: block;
+  width: 2px;
+  height: 5px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--sk-accent-cyan) 0%, var(--sk-voice-listen) 45%, var(--sk-accent) 100%);
+  transform-origin: 50% 50%;
+  animation: sk-caption-eq 0.9s ease-in-out infinite;
+  opacity: 0.9;
+}
+
+#voice-caption-bars i:nth-child(1) { animation-delay: -0.64s; }
+#voice-caption-bars i:nth-child(2) { animation-delay: -0.26s; }
+#voice-caption-bars i:nth-child(3) { animation-delay: -0.46s; }
+#voice-caption-bars i:nth-child(4) { animation-delay: -0.10s; }
+
+#voice-caption-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+body.has-voice-caption #voice-caption {
+  bottom: calc(var(--composer-height) + 18px);
+}
+
+body.has-voice-caption.has-selection-chip #voice-caption {
+  bottom: calc(var(--composer-height) + 18px + var(--selection-chip) + 8px);
+}
+
+body.has-voice-caption.has-lasso-chip #voice-caption {
+  bottom: calc(var(--composer-height) + 18px + var(--lasso-chip) + 8px);
+}
+
+body.has-voice-caption.has-lasso-chip.has-selection-chip #voice-caption {
+  bottom: calc(var(--composer-height) + 18px + var(--lasso-chip) + 6px + var(--selection-chip) + 8px);
+}
+
+body.has-voice-caption #panel {
+  padding-bottom: calc(var(--composer-height) + 18px + 38px);
+}
+
+body.has-voice-caption.has-selection-chip #panel {
+  padding-bottom: calc(var(--composer-height) + 18px + var(--selection-chip) + 46px);
+}
+
+body.has-voice-caption.has-lasso-chip #panel {
+  padding-bottom: calc(var(--composer-height) + 18px + var(--lasso-chip) + 46px);
+}
+
+body.has-voice-caption.has-lasso-chip.has-selection-chip #panel {
+  padding-bottom: calc(var(--composer-height) + 18px + var(--lasso-chip) + var(--selection-chip) + 52px);
+}
+
+@keyframes sk-caption-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes sk-caption-eq {
+  0%, 100% { transform: scaleY(0.55); opacity: 0.62; }
+  50% { transform: scaleY(1.45); opacity: 1; }
+}
+
+body.running #lasso-chip,
+body.asking #lasso-chip,
+body.tcc-gating #lasso-chip,
+body.approving #composer,
+body.approving #selection-chip,
+body.approving #lasso-chip,
+body.approving #lasso-ball {
+  visibility: hidden;
+}
+
+#selection-chip-text {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+#selection-chip-dismiss,
+#lasso-chip-dismiss {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 999px;
+  padding: 0;
+  color: var(--sk-panel-muted);
+  background: transparent;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+#lasso-chip-image {
+  flex: none;
+  width: 64px;
+  height: 46px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: color-mix(in srgb, var(--sk-panel-muted) 18%, transparent);
+  cursor: pointer;
+}
+
+#lasso-chip-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+#lasso-chip-title {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--sk-panel-ink);
+}
+
+#lasso-chip-meta {
+  font-size: 11px;
+  color: var(--sk-panel-muted);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Question card ────────────────────────────────────────────────────── */
+
+.question-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.question-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.question-heading-text {
+  flex: 1;
+  min-width: 0;
+}
+
+#question-eyebrow {
+  margin: 0 0 4px;
+  font-size: 11px;
+  color: var(--sk-panel-muted);
+}
+
+#question-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+#question-detail {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--sk-panel-muted);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+#question-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.question-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--sk-panel-border);
+  border-radius: 14px;
+  padding: 8px 12px;
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--sk-panel-ink);
+  background: transparent;
+  cursor: pointer;
+}
+
+.question-option:hover {
+  background: var(--sk-surface-2);
+}
+
+.question-option.selected {
+  border-color: var(--sk-accent);
+  background: var(--sk-accent-soft);
+}
+
+.question-option-mark {
+  flex: none;
+  width: 16px;
+  font-size: 12px;
+  color: var(--sk-panel-muted);
+}
+
+.question-option-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.question-option-label {
+  overflow-wrap: anywhere;
+}
+
+.question-option-description {
+  width: 100%;
+  font-size: 12px;
+  color: var(--sk-panel-muted);
+  overflow-wrap: anywhere;
+}
+
+.question-recommended {
+  font-size: 11px;
+  color: var(--sk-accent);
+}
+
+#question-custom {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+  border: 1px solid var(--sk-panel-border);
+  border-radius: 14px;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--sk-panel-ink);
+  background: transparent;
+  resize: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+#question-custom:focus {
+  outline: none;
+  border-color: var(--sk-accent);
+}
+
+#question-error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--error);
+}
+
+.question-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.question-pager,
+.question-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#question-progress {
+  font-size: 12px;
+  color: var(--sk-panel-muted);
+}
+
+#question-cancel,
+#question-prev,
+#question-next-nav,
+#question-skip,
+#question-continue {
+  border: 1px solid var(--sk-panel-border);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--sk-panel-ink);
+  background: transparent;
+  cursor: pointer;
+}
+
+#question-continue {
+  border-color: var(--sk-accent);
+  color: #ffffff;
+  background: var(--sk-accent);
+}
+
+#question-cancel:disabled,
+#question-prev:disabled,
+#question-next-nav:disabled,
+#question-skip:disabled,
+#question-continue:disabled {
+  cursor: default;
+}
+
+#question-continue:disabled {
+  border-color: var(--sk-panel-border);
+  color: var(--sk-panel-muted);
+  background: var(--sk-surface-2);
+}
+
+/* ── TCC gate (macOS permissions) ─────────────────────────────────────── */
+
+#tcc-gate {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 36px 20px 20px;
+  color: var(--sk-panel-ink);
+  background: var(--sk-panel-bg);
+  border-radius: var(--panel-radius);
+}
+
+#tcc-gate[hidden] {
+  display: none;
+}
+
+#tcc-dismiss {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  padding: 0;
+  color: var(--sk-panel-muted);
+  background: var(--sk-surface-2);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+#tcc-title {
+  margin: 0 28px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+#tcc-app,
+#tcc-footer {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--sk-panel-muted);
+}
+
+.tcc-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--sk-panel-border);
+  border-radius: 14px;
+}
+
+.tcc-row h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tcc-row p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--sk-panel-muted);
+}
+
+.tcc-row button,
+.tcc-actions button {
+  align-self: flex-start;
+  border: 1px solid var(--sk-accent);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 12px;
+  color: #ffffff;
+  background: var(--sk-accent);
+  cursor: pointer;
+}
+
+#tcc-later {
+  border-color: var(--sk-panel-border);
+  color: var(--sk-panel-ink);
+  background: transparent;
+}
+
+.tcc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ── Cross-device approval card ───────────────────────────────────────── */
+
+.approval-card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--sk-panel-border);
+  border-radius: 16px;
+  background: var(--sk-panel-bg);
+}
+
+.approval-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+#approval-eyebrow {
+  margin: 0;
+  color: var(--sk-panel-muted);
+  font-size: 11px;
+}
+
+#approval-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--sk-panel-ink);
+}
+
+.approval-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+
+.approval-fields > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.approval-fields[hidden],
+.approval-fields > div[hidden] {
+  display: none;
+}
+
+.approval-fields dt {
+  color: var(--sk-panel-muted);
+  font-size: 11px;
+}
+
+.approval-fields dd {
+  margin: 0;
+  color: var(--sk-panel-ink);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+#approval-error {
+  margin: 0;
+  color: var(--sk-panel-muted);
+  font-size: 11px;
+}
+
+#approval-error[hidden] {
+  display: none;
+}
+
+.approval-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+#approval-reject,
+#approval-allow {
+  border: 1px solid var(--sk-panel-border);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--sk-panel-ink);
+  background: transparent;
+  cursor: pointer;
+}
+
+#approval-allow {
+  border-color: var(--sk-accent);
+  color: #ffffff;
+  background: var(--sk-accent);
+}
+
+#approval-reject:disabled,
+#approval-allow:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* ── Lasso satellite ──────────────────────────────────────────────────── */
+
+/* Skydive quiet satellite: a small blue dot sitting on the indicator's rim.
+ * At rest the circle stays a clean badge — the dot only appears while the
+ * indicator is hovered (pill), while the panel is open, or on keyboard focus.
+ * Its drag gesture is unchanged, and the ::after hit area keeps it easy to grab. */
+#lasso-ball {
+  position: absolute;
+  z-index: 6;
+  left: calc(var(--indicator-left) + var(--ball) - 20px);
+  top: calc(var(--indicator-top) + var(--ball) - 20px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  padding: 0;
+  border: 2px solid rgba(255, 255, 255, 0.88);
+  border-radius: 999px;
+  background: var(--sk-accent);
+  box-shadow: 0 0 0 2px rgba(11, 14, 23, 0.55), 0 0 10px rgba(77, 107, 254, 0.55);
+  cursor: crosshair;
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.85);
+  transform-origin: center;
+  transition: transform 120ms ease, opacity 160ms ease;
+}
+
+/* Widen the pointer target without enlarging the visible dot. */
+#lasso-ball::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border-radius: 999px;
+}
+
+body.pill #lasso-ball,
+body.expanded #lasso-ball,
+#lasso-ball:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: scale(1);
+}
+
+#lasso-ball[data-skin="glass"] {
+  background: rgba(11, 14, 23, 0.72);
+  border-color: rgba(255, 255, 255, 0.72);
+  -webkit-backdrop-filter: blur(10px) saturate(1.25);
+  backdrop-filter: blur(10px) saturate(1.25);
+}
+
+#lasso-ball[data-skin="theme"] {
+  background: var(--sk-accent);
+  border-color: rgba(255, 255, 255, 0.92);
+}
+
+#lasso-ball[data-skin="avatar"] {
+  background-color: rgba(11, 14, 23, 0.4);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  border-color: rgba(255, 255, 255, 0.9);
+}
+
+#lasso-ball[data-skin="avatar"].has-balance {
+  background-color: rgba(0, 0, 0, 0.4);
+  background-blend-mode: multiply;
+}
+
+#lasso-ball.has-balance {
+  border-color: rgba(255, 255, 255, 0.72);
+}
+
+/* The balance text only opens with the hover capsule; the open panel keeps the
+ * small rim dot so the indicator stays a clean badge. */
+body.pill #lasso-ball.has-balance {
+  width: auto;
+  height: 20px;
+  min-width: 20px;
+  max-width: 72px;
+  padding: 0 8px;
+}
+
+#lasso-balance {
+  display: none;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+body.pill #lasso-ball.has-balance #lasso-balance {
+  display: block;
+}
+
+#lasso-ball:hover {
+  transform: scale(1.1);
+}
+
+#lasso-ball.is-hidden {
+  display: none;
+}
+
+#lasso-ball.disabled,
+body.running #lasso-ball,
+body.asking #lasso-ball,
+body.tcc-gating #lasso-ball,
+body.approving #lasso-ball {
+  opacity: 0;
+  pointer-events: none;
+  cursor: default;
+  transform: none;
+}
+
+body.lassoing #lasso-ball,
+body.lassoing #ball,
+body.lassoing #panel {
+  visibility: hidden;
+}

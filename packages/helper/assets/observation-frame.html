@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self';">
+    <title></title>
+    <link rel="stylesheet" href="observation-frame.css">
+  </head>
+  <body>
+    <div id="glow" aria-hidden="true">
+      <div id="ring"></div>
+      <div id="ring-core"></div>
+      <span class="frame-glint glint-tl"></span>
+      <span class="frame-glint glint-tr"></span>
+      <span class="frame-glint glint-br"></span>
+      <span class="frame-glint glint-bl"></span>
+    </div>
+    <div id="frame-label-wrap">
+      <span id="frame-label-dot" aria-hidden="true"></span>
+      <span id="frame-label">DeepSeek 正在操作</span>
+    </div>
+    <span id="frame-state" aria-hidden="true"></span>
+  </body>
+</html>

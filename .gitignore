@@ -1,0 +1,72 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output
+dist/
+build/
+out/
+*.tsbuildinfo
+.turbo/
+.cache/
+
+# Compiled from packages/*/src by `pnpm build` — never hand-edited
+packages/*/lib/
+packages/helper/assets/vendor/
+packages/bundle/vendor/
+
+# Package artifacts
+*.tgz
+
+# Electron helper runtime (downloaded, not vendored)
+.electron/
+electron-cache/
+
+# Native modules
+*.node
+native/**/build/
+packages/native-selection/build/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+credentials.json
+
+# Logs and coverage
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+coverage/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+*~
+
+# Local agent / tooling state
+.cursor/
+.zcode/
+.zcodeignore
+.dsh-notes/
+
+# Assembled by packages/bundle/scripts/assemble.mjs
+packages/bundle/lib/
+packages/bundle/client.js
+packages/bundle/.assemble-*/
+
+# Local-only release manual (handbook, never publish)
+RELEASE.md
+
+# agent-desktop FFI libraries (fetched by packages/desktop/scripts/fetch-native.mjs)
+packages/desktop/native/

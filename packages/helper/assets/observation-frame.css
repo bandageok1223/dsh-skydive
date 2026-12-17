@@ -1,0 +1,296 @@
+/* Skydive observation frame — glacier light around the observed window.
+ *
+ * Geometry (see observationFramePlacement):
+ *   OUTSET = STROKE(4) + GLOW(28) = 32px.
+ *   #glow is inset by the per-edge `glow` padding; on unclipped edges that
+ *   puts its border box 4px outside the window. #ring fills that box and its
+ *   3px mask paints the outermost three pixels: the visible line runs from
+ *   1px to 4px outside the window edge (the 1px standoff keeps it crisp).
+ *   A clipped edge returns glow=0, so the ring falls back to the clipped
+ *   frame boundary instead of disappearing off-screen.
+ *
+ * Light: translucent ice-white + cyan highlights over DeepSeek blue. The
+ * coloured flow and the gentle breath are deliberately separate animations so
+ * the line never moves away from the window. Stopped state is static red.
+ */
+
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  box-sizing: border-box;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+
+body {
+  position: relative;
+}
+
+:root {
+  --frame-line: 3px;
+  --frame-radius: 14px;
+  --frame-blue: #4D6BFE;
+  --frame-blue-deep: #3F63F5;
+  --frame-cyan: #79E1FF;
+  --frame-ice: #D4F3FF;
+  --frame-white: #F7FDFF;
+  --frame-flow-duration: 2.6s;
+  --frame-breathe-duration: 2.9s;
+}
+
+/* The glow group breathes in opacity + bloom only: no transform, so the ring
+ * stays exactly 1–4px outside the observed edge through the whole cycle. */
+#glow {
+  position: absolute;
+  top: var(--glow-top, 28px);
+  right: var(--glow-right, 28px);
+  bottom: var(--glow-bottom, 28px);
+  left: var(--glow-left, 28px);
+  pointer-events: none;
+  filter:
+    drop-shadow(0 0 1.5px rgba(226, 246, 255, 0.82))
+    drop-shadow(0 0 5px rgba(111, 182, 255, 0.56))
+    drop-shadow(0 0 11px rgba(77, 107, 254, 0.42))
+    drop-shadow(0 0 21px rgba(65, 170, 255, 0.24));
+  animation: sk-frame-breathe var(--frame-breathe-duration) ease-in-out infinite;
+}
+
+#ring,
+#ring-core {
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: var(--frame-radius);
+  pointer-events: none;
+}
+
+/* 3px main line. The icy 300%-wide gradient sweeps once every 2.6s. */
+#ring {
+  inset: 0;
+  padding: var(--frame-line);
+  background: linear-gradient(108deg,
+    #3F63F5 0%, #4D6BFE 9%, #5E8FFF 17%, #9BD9FF 25%,
+    #E6F8FF 32%, #FFFFFF 36%, #A6F3FF 40%, #6BA8FF 48%,
+    #4D6BFE 59%, #4A8BFF 68%, #70DFFF 79%, #BDEFFF 86%,
+    #EAFBFF 90%, #8CB5FF 94%, #4D6BFE 100%);
+  background-size: 300% 100%;
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  animation: sk-frame-flow var(--frame-flow-duration) linear infinite;
+}
+
+/* 1px luminous core on the inner edge of the main line. It is inset 2px from
+ * the band's outer border and painted through the same exclusion mask, so the
+ * main line remains 3px and the core reads as an ice-white filament inside it. */
+#ring-core {
+  inset: 2px;
+  padding: 1px;
+  border-radius: calc(var(--frame-radius) - 2px);
+  background: linear-gradient(108deg,
+    rgba(240, 250, 255, 0.14) 0%, rgba(244, 252, 255, 0.56) 18%,
+    rgba(255, 255, 255, 0.96) 32%, rgba(219, 246, 255, 0.62) 43%,
+    rgba(244, 252, 255, 0.34) 58%, rgba(239, 251, 255, 0.72) 78%,
+    rgba(255, 255, 255, 0.92) 88%, rgba(225, 246, 255, 0.2) 100%);
+  background-size: 260% 100%;
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  opacity: 0.86;
+  animation: sk-frame-core-flow var(--frame-flow-duration) linear infinite;
+}
+
+/* Four tiny corner glints, staggered around the ring. */
+.frame-glint {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle,
+    #FFFFFF 0%, rgba(255, 255, 255, 0.98) 18%,
+    rgba(166, 243, 255, 0.86) 34%, rgba(105, 191, 255, 0.28) 58%,
+    rgba(77, 107, 254, 0) 76%);
+  opacity: 0.78;
+  animation: sk-frame-glint 2.9s ease-in-out infinite;
+}
+
+.glint-tl { top: -3px; left: -3px; animation-delay: -0.15s; }
+.glint-tr { top: -3px; right: -3px; width: 6px; height: 6px; animation-delay: -0.9s; }
+.glint-br { right: -3px; bottom: -3px; animation-delay: -1.65s; }
+.glint-bl { bottom: -3px; left: -3px; width: 5px; height: 5px; animation-delay: -2.25s; }
+
+@keyframes sk-frame-flow {
+  from { background-position: 0% 50%; }
+  to { background-position: 150% 50%; }
+}
+
+@keyframes sk-frame-core-flow {
+  from { background-position: 100% 50%; }
+  to { background-position: -30% 50%; }
+}
+
+@keyframes sk-frame-breathe {
+  0%, 100% {
+    opacity: 0.88;
+    filter:
+      drop-shadow(0 0 1.5px rgba(226, 246, 255, 0.76))
+      drop-shadow(0 0 5px rgba(111, 182, 255, 0.48))
+      drop-shadow(0 0 10px rgba(77, 107, 254, 0.36))
+      drop-shadow(0 0 18px rgba(65, 170, 255, 0.20));
+  }
+  50% {
+    opacity: 1;
+    filter:
+      drop-shadow(0 0 2px rgba(238, 251, 255, 0.92))
+      drop-shadow(0 0 7px rgba(127, 203, 255, 0.66))
+      drop-shadow(0 0 14px rgba(77, 107, 254, 0.52))
+      drop-shadow(0 0 25px rgba(65, 170, 255, 0.34));
+  }
+}
+
+@keyframes sk-frame-glint {
+  0%, 100% { opacity: 0.42; filter: brightness(0.94); }
+  50% { opacity: 0.98; filter: brightness(1.24); }
+}
+
+/* Stop requested: the line, core and glints hold still, turn red and dim. */
+html[data-stopped="true"] #glow {
+  animation: none;
+  opacity: 0.86;
+  filter:
+    drop-shadow(0 0 1px rgba(255, 196, 200, 0.42))
+    drop-shadow(0 0 4px rgba(255, 90, 95, 0.34))
+    drop-shadow(0 0 10px rgba(255, 90, 95, 0.16));
+}
+
+html[data-stopped="true"] #ring {
+  animation: none;
+  opacity: 0.82;
+  background: linear-gradient(108deg,
+    #D8434C 0%, #FF5A5F 16%, #FF7D82 32%, #FFB4B8 43%,
+    #FFE1E3 50%, #FF9FA4 57%, #FF666B 70%, #FF5A5F 84%, #E14A53 100%);
+  background-size: 100% 100%;
+}
+
+html[data-stopped="true"] #ring-core {
+  animation: none;
+  opacity: 0.5;
+  background: linear-gradient(108deg,
+    rgba(255, 214, 216, 0.26) 0%, rgba(255, 230, 232, 0.72) 42%,
+    rgba(255, 214, 216, 0.42) 70%, rgba(255, 224, 226, 0.62) 100%);
+  background-size: 100% 100%;
+}
+
+html[data-stopped="true"] .frame-glint {
+  animation: none;
+  opacity: 0.4;
+  background: radial-gradient(circle,
+    #FFE4E6 0%, rgba(255, 160, 165, 0.8) 32%, rgba(255, 90, 95, 0) 74%);
+}
+
+/* Airy frosted label, parked above the ring's top-left corner and inset from
+ * the window edge so it clears the title bar and its controls. */
+#frame-label-wrap {
+  position: absolute;
+  top: 2px;
+  left: calc(var(--glow-left, 28px) + var(--stroke-left, 4px) + 8px);
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  box-sizing: border-box;
+  padding: 0 10px 0 8px;
+  border: 1px solid rgba(220, 240, 255, 0.34);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(31, 47, 86, 0.68), rgba(14, 26, 52, 0.62));
+  color: #F4F8FF;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.025em;
+  white-space: nowrap;
+  box-shadow:
+    0 4px 12px rgba(12, 26, 58, 0.20),
+    0 0 14px rgba(77, 107, 254, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  -webkit-backdrop-filter: blur(18px) saturate(1.45);
+  backdrop-filter: blur(18px) saturate(1.45);
+}
+
+#frame-label-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: #4D6BFE;
+  background-image: radial-gradient(circle at 35% 30%, #FFFFFF 0%, #A6F3FF 38%, rgba(77, 107, 254, 0) 72%);
+  box-shadow: 0 0 5px rgba(140, 231, 255, 0.92), 0 0 9px rgba(77, 107, 254, 0.72);
+  animation: sk-frame-dot 2.2s ease-in-out infinite;
+}
+
+html[data-stopped="true"] #frame-label-dot {
+  background-color: #FF5A5F;
+  background-image: radial-gradient(circle at 35% 30%, rgba(255, 236, 237, 0.9) 0%, rgba(255, 155, 160, 0.55) 42%, rgba(255, 90, 95, 0) 72%);
+  box-shadow: 0 0 5px rgba(255, 90, 95, 0.62);
+  animation: none;
+}
+
+/* Top-right beacon: floats just above the ring corner; max() keeps it on
+ * screen when the ring is clipped by a work-area edge. */
+#frame-state {
+  position: absolute;
+  top: max(5px, calc(var(--glow-top, 28px) - 19px));
+  right: max(12px, calc(var(--glow-right, 28px) + 2px));
+  z-index: 2;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #4D6BFE;
+  background-image: radial-gradient(circle at 34% 30%, #FFFFFF 0%, #A6F3FF 36%, rgba(77, 107, 254, 0) 72%);
+  box-shadow:
+    0 0 0 3px rgba(77, 107, 254, 0.16),
+    0 0 8px rgba(110, 204, 255, 0.96),
+    0 0 14px rgba(77, 107, 254, 0.54);
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+  animation: sk-frame-dot 2.2s ease-in-out infinite;
+}
+
+html[data-stopped="true"] #frame-state {
+  background-color: #FF5A5F;
+  background-image: radial-gradient(circle at 34% 30%, rgba(255, 236, 237, 0.9) 0%, rgba(255, 155, 160, 0.55) 42%, rgba(255, 90, 95, 0) 72%);
+  box-shadow: 0 0 0 3px rgba(255, 90, 95, 0.16), 0 0 8px rgba(255, 90, 95, 0.56);
+  animation: none;
+}
+
+@keyframes sk-frame-dot {
+  0%, 100% { filter: brightness(0.96); }
+  50% { filter: brightness(1.24); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #glow,
+  #ring,
+  #ring-core,
+  .frame-glint,
+  #frame-label-dot,
+  #frame-state {
+    animation: none;
+  }
+}

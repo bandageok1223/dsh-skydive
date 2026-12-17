@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'">
+    <title>DeepSeek 引导标注</title>
+    <link rel="stylesheet" href="guide.css">
+  </head>
+  <body>
+    <div id="stage" aria-hidden="true">
+      <svg id="shapes" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+        <defs>
+          <marker id="guide-arrow-head" viewBox="0 0 18 18" refX="15" refY="9" markerWidth="18" markerHeight="18" markerUnits="userSpaceOnUse" orient="auto">
+            <path d="M2 2 L16 9 L2 16 Z" fill="#ffffff" stroke="#4D6BFE" stroke-width="1.5" stroke-linejoin="round"></path>
+          </marker>
+        </defs>
+        <g id="shape-layer"></g>
+      </svg>
+      <div id="labels"></div>
+    </div>
+    <script type="module" src="guide.js"></script>
+  </body>
+</html>

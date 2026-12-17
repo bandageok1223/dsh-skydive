@@ -1,0 +1,564 @@
+/* Circle-to-Ask overlay: transparent fullscreen layer.
+ * The canvas paints the dim curtain + melt holes + ice-blue stroke; everything
+ * DOM here is chrome over that canvas (reticle, live W×H badge, hint, toast). */
+
+:root {
+  --circle-ice: #8ee8ff;
+  --circle-sky: #5ac8ff;
+  --circle-blue: #3b8dff;
+  --circle-blue-deep: #2f6bff;
+  --circle-ink: #f1faff;
+  --circle-stroke-width: 2.5px;
+  --circle-dim: rgba(4, 9, 20, 0.35);
+}
+
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+}
+
+body {
+  position: relative;
+  cursor: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  color: var(--circle-ink);
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+
+/* ── Ice-blue reticle ─────────────────────────────────────────────────────── */
+
+#crosshair {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform;
+  transition: opacity 130ms ease;
+}
+
+body[data-state="idle"] #crosshair,
+body[data-state="drawing"] #crosshair,
+body[data-state="confirming"] #crosshair {
+  opacity: 1;
+}
+
+/* Once the capture was sent the layer is about to hide; keep the settled frame clean. */
+body[data-state="sent"] #crosshair {
+  opacity: 0;
+}
+
+#crosshair .ch-glow {
+  position: absolute;
+  left: -24px;
+  top: -24px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(110, 214, 255, 0.30) 0%, rgba(96, 190, 255, 0.11) 42%, rgba(96, 190, 255, 0) 70%);
+  pointer-events: none;
+}
+
+#crosshair .ch-ring {
+  position: absolute;
+  left: -11px;
+  top: -11px;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.4px solid rgba(174, 236, 255, 0.95);
+  box-shadow:
+    0 0 10px rgba(74, 176, 255, 0.68),
+    inset 0 0 6px rgba(120, 220, 255, 0.35);
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 120ms ease;
+  will-change: transform;
+}
+
+#crosshair .ch-arm {
+  position: absolute;
+  border-radius: 2px;
+  background: linear-gradient(180deg, rgba(206, 245, 255, 0.98), rgba(112, 212, 255, 0.92));
+  box-shadow: 0 0 6px rgba(74, 176, 255, 0.72);
+  transition: opacity 130ms ease;
+}
+
+#crosshair .ch-arm-n { left: -0.75px; top: -19px; width: 1.5px; height: 5px; }
+#crosshair .ch-arm-s { left: -0.75px; top: 14px; width: 1.5px; height: 5px; }
+#crosshair .ch-arm-w { left: -19px; top: -0.75px; width: 5px; height: 1.5px; }
+#crosshair .ch-arm-e { left: 14px; top: -0.75px; width: 5px; height: 1.5px; }
+
+#crosshair .ch-dot {
+  position: absolute;
+  left: -2px;
+  top: -2px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #f4fbff;
+  box-shadow: 0 0 8px rgba(112, 214, 255, 0.95);
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#crosshair.is-drawing .ch-ring {
+  transform: scale(0.72);
+  border-color: rgba(212, 247, 255, 1);
+}
+
+#crosshair.is-drawing .ch-dot {
+  transform: scale(1.18);
+}
+
+#crosshair.is-drawing .ch-arm {
+  opacity: 0.86;
+}
+
+#crosshair.is-confirming .ch-ring {
+  animation: ch-ring-confirm 190ms cubic-bezier(0.2, 0.72, 0.3, 1) both;
+  border-color: rgba(224, 250, 255, 1);
+}
+
+#crosshair.is-confirming .ch-glow {
+  animation: ch-glow-confirm 190ms ease-out both;
+}
+
+#crosshair.is-confirming .ch-arm {
+  opacity: 0.55;
+}
+
+/* ── Live W × H badge beside the pen tip ──────────────────────────────────── */
+
+#size-badge {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 11px;
+  border: 1px solid rgba(136, 222, 255, 0.52);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(13, 32, 60, 0.9), rgba(7, 19, 40, 0.88));
+  color: #f2fbff;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.035em;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
+  opacity: 1;
+  transition: opacity 150ms ease;
+  will-change: transform;
+}
+
+#size-badge[hidden] {
+  display: none;
+}
+
+body[data-state="confirming"] #size-badge,
+body[data-state="sent"] #size-badge {
+  opacity: 0;
+}
+
+/* ── Bottom glass hint pill ───────────────────────────────────────────────── */
+
+#hint {
+  position: fixed;
+  left: 50%;
+  bottom: 34px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  box-sizing: border-box;
+  height: 34px;
+  max-width: calc(100vw - 48px);
+  padding: 0 17px;
+  transform: translateX(-50%);
+  overflow: hidden;
+  border: 1px solid rgba(148, 222, 255, 0.22);
+  border-radius: 999px;
+  background: rgba(7, 17, 34, 0.72);
+  color: rgba(232, 246, 255, 0.9);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  -webkit-backdrop-filter: blur(18px) saturate(1.35);
+  backdrop-filter: blur(18px) saturate(1.35);
+  transition: opacity 160ms ease, border-color 160ms ease, background 160ms ease, color 160ms ease;
+}
+
+#hint-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #7fdcff;
+  box-shadow: 0 0 8px rgba(111, 222, 255, 0.8);
+}
+
+body[data-state="drawing"] #hint-dot {
+  animation: ch-dot-breathe 1.1s ease-in-out infinite;
+}
+
+body[data-state="confirming"] #hint,
+body[data-state="sent"] #hint {
+  border-color: rgba(160, 232, 255, 0.5);
+  background: rgba(10, 30, 58, 0.84);
+  color: #f4fbff;
+}
+
+body[data-state="hidden"] #hint,
+body[data-state="hidden"] #crosshair {
+  opacity: 0;
+}
+
+/* ── Soft notice, e.g. 再画大一点 ─────────────────────────────────────────── */
+
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: 86px;
+  z-index: 7;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 18px;
+  transform: translateX(-50%);
+  border: 1px solid rgba(150, 226, 255, 0.46);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(18, 42, 74, 0.93), rgba(10, 26, 52, 0.91));
+  color: #f1faff;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, 0.3),
+    0 0 0 4px rgba(84, 176, 255, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  backdrop-filter: blur(16px) saturate(1.2);
+}
+
+#toast::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #9ee6ff;
+  box-shadow: 0 0 8px rgba(126, 218, 255, 0.9);
+}
+
+#toast[hidden] {
+  display: none;
+}
+
+#toast.is-showing {
+  animation: ch-toast-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ── Adjust state: corner handles, shape switcher, ✓ confirm ──────────────── */
+
+body[data-state="adjust"] {
+  cursor: default;
+}
+
+#adjust-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+}
+
+#adjust-layer[hidden] {
+  display: none;
+}
+
+.corner-handle {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 12;
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  pointer-events: auto;
+  cursor: grab;
+  outline: none;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.corner-handle::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1.5px solid rgba(59, 141, 255, 0.95);
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #dff7ff 38%, #8ce3ff 70%, #4aa8ff 100%);
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.82),
+    0 4px 12px rgba(3, 18, 44, 0.38),
+    0 0 14px rgba(102, 214, 255, 0.85);
+  transition: transform 150ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 160ms ease;
+  pointer-events: none;
+}
+
+.corner-handle:hover::before,
+.corner-handle:focus-visible::before {
+  transform: scale(1.22);
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.96),
+    0 6px 16px rgba(3, 18, 44, 0.42),
+    0 0 20px rgba(112, 220, 255, 1);
+}
+
+.corner-handle:focus-visible {
+  outline: 2px solid rgba(142, 232, 255, 0.9);
+  outline-offset: -2px;
+}
+
+body.is-resizing .corner-handle.is-dragging {
+  cursor: grabbing;
+}
+
+body.is-resizing .corner-handle.is-dragging::before {
+  transform: scale(1.26);
+}
+
+#adjust-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 84px;
+  z-index: 11;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  padding: 5px 6px;
+  transform: translateX(-50%);
+  border: 1px solid rgba(150, 222, 255, 0.3);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(14, 32, 60, 0.9), rgba(7, 19, 40, 0.88));
+  box-shadow:
+    0 14px 34px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  -webkit-backdrop-filter: blur(20px) saturate(1.35);
+  backdrop-filter: blur(20px) saturate(1.35);
+  pointer-events: auto;
+}
+
+#shape-pills {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.shape-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  margin: 0;
+  padding: 0 12px 0 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(226, 242, 255, 0.78);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+  outline: none;
+  transition: background 160ms ease, color 160ms ease, transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 180ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.shape-pill svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  pointer-events: none;
+}
+
+.shape-pill:hover {
+  background: rgba(120, 185, 255, 0.14);
+  color: #f4fbff;
+}
+
+.shape-pill:active {
+  transform: scale(0.95);
+}
+
+.shape-pill:focus-visible {
+  outline: 2px solid rgba(142, 232, 255, 0.9);
+  outline-offset: 1px;
+}
+
+.shape-pill[aria-pressed="true"] {
+  background: linear-gradient(145deg, #6fdcff 0%, #3b8dff 58%, #2f75ff 100%);
+  border-color: rgba(255, 255, 255, 0.55);
+  color: #ffffff;
+  box-shadow:
+    0 4px 14px rgba(36, 124, 255, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.adjust-divider {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin: 0 2px;
+  background: rgba(160, 220, 255, 0.22);
+}
+
+#adjust-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  margin: 0;
+  padding: 0 13px 0 8px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 999px;
+  background: linear-gradient(145deg, #8ee8ff 0%, #4aa6ff 52%, #3278ff 100%);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  cursor: pointer;
+  outline: none;
+  box-shadow:
+    0 4px 16px rgba(36, 124, 255, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  transition: transform 170ms cubic-bezier(0.34, 1.56, 0.64, 1), filter 170ms ease, box-shadow 170ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#adjust-confirm:hover {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+}
+
+#adjust-confirm:active {
+  transform: scale(0.95);
+}
+
+#adjust-confirm:focus-visible {
+  outline: 2px solid #eaf8ff;
+  outline-offset: 2px;
+}
+
+.confirm-check {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.24);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* ── Keyframes ────────────────────────────────────────────────────────────── */
+
+@keyframes ch-ring-confirm {
+  0% { transform: scale(0.72); opacity: 1; }
+  38% { transform: scale(1.34); opacity: 1; }
+  100% { transform: scale(1.06); opacity: 0.7; }
+}
+
+@keyframes ch-glow-confirm {
+  0% { transform: scale(0.8); opacity: 0.7; }
+  45% { transform: scale(1.5); opacity: 1; }
+  100% { transform: scale(1.2); opacity: 0.4; }
+}
+
+@keyframes ch-dot-breathe {
+  0%, 100% { opacity: 0.55; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.1); }
+}
+
+@keyframes ch-toast-in {
+  from { opacity: 0; transform: translate(-50%, 8px) scale(0.95); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+/* ── Reduced motion ───────────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  #crosshair,
+  #crosshair *,
+  #size-badge,
+  #hint,
+  #hint-dot,
+  #toast,
+  #adjust-bar,
+  #adjust-bar *,
+  .corner-handle,
+  .corner-handle::before {
+    animation: none !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0s !important;
+  }
+  #crosshair.is-drawing .ch-ring { transform: none; }
+}

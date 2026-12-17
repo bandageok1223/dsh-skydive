@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Skydive cloud mark">
+  <defs>
+    <path id="sk-cloud" d="M45.32 18.90 A19.5 19.5 0 0 1 82.68 18.90 A19.5 19.5 0 0 1 109.10 45.32 A19.5 19.5 0 0 1 109.10 82.68 A19.5 19.5 0 0 1 82.68 109.10 A19.5 19.5 0 0 1 45.32 109.10 A19.5 19.5 0 0 1 18.90 82.68 A19.5 19.5 0 0 1 18.90 45.32 A19.5 19.5 0 0 1 45.32 18.90 Z"/>
+    <clipPath id="sk-cloud-clip"><use href="#sk-cloud"/></clipPath>
+    <linearGradient id="sk-iris" x1="20" y1="12" x2="106" y2="116" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FAFDFF"/>
+      <stop offset="0.26" stop-color="#F3FDFF"/>
+      <stop offset="0.52" stop-color="#B4F1FF"/>
+      <stop offset="0.78" stop-color="#7ECDFF"/>
+      <stop offset="1" stop-color="#3B7DFF"/>
+    </linearGradient>
+    <radialGradient id="sk-sky-core" cx="80" cy="31" r="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#E7FDFF"/>
+      <stop offset="0.34" stop-color="#8BE8FF" stop-opacity="0.92"/>
+      <stop offset="0.72" stop-color="#35A9FF" stop-opacity="0.72"/>
+      <stop offset="1" stop-color="#2F8BFF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sk-deep-glow" cx="49" cy="92" r="55" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1468FF" stop-opacity="0.96"/>
+      <stop offset="0.42" stop-color="#2C8DFF" stop-opacity="0.74"/>
+      <stop offset="0.8" stop-color="#44B8FF" stop-opacity="0.24"/>
+      <stop offset="1" stop-color="#72DBFF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sk-glint" cx="34" cy="20" r="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.9"/>
+      <stop offset="0.52" stop-color="#F8FCFF" stop-opacity="0.32"/>
+      <stop offset="1" stop-color="#F8FCFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sk-rim" x1="22" y1="12" x2="102" y2="118" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.36" stop-color="#F8FCFF"/>
+      <stop offset="0.7" stop-color="#D4EEFF"/>
+      <stop offset="1" stop-color="#F4FBFF"/>
+    </linearGradient>
+    <linearGradient id="sk-fin-fill" x1="43" y1="41" x2="76" y2="89" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#125781"/>
+      <stop offset="0.28" stop-color="#0B3A8C"/>
+      <stop offset="0.68" stop-color="#0A2A6B"/>
+      <stop offset="1" stop-color="#13166A"/>
+    </linearGradient>
+    <linearGradient id="sk-fin-edge" x1="46" y1="42" x2="65" y2="88" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6FD9FF" stop-opacity="0.55"/>
+      <stop offset="0.5" stop-color="#3E86E8" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#0A1E56" stop-opacity="0.5"/>
+    </linearGradient>
+    <filter id="sk-soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="2.4"/>
+    </filter>
+    <filter id="sk-softer" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="4.2"/>
+    </filter>
+    <filter id="sk-fin-shadow" x="-40%" y="-40%" width="180%" height="190%">
+      <feDropShadow dx="0" dy="1.4" stdDeviation="2.1" flood-color="#08215D" flood-opacity="0.46"/>
+    </filter>
+  </defs>
+  <style>
+    .sk-mark-glow { animation: sk-mark-glow 4.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+    .sk-sheen { animation: sk-mark-sheen 7.4s ease-in-out infinite; }
+    @keyframes sk-mark-glow { 0%, 100% { opacity: 0.48; transform: scale(0.97); } 50% { opacity: 0.72; transform: scale(1.04); } }
+    @keyframes sk-mark-sheen { 0%, 100% { opacity: 0.32; } 45% { opacity: 0.62; } 70% { opacity: 0.4; } }
+    @media (prefers-reduced-motion: reduce) { .sk-mark-glow, .sk-sheen { animation: none; } }
+  </style>
+  <g class="sk-mark">
+    <use href="#sk-cloud" fill="url(#sk-iris)"/>
+    <g clip-path="url(#sk-cloud-clip)">
+      <rect x="0" y="0" width="128" height="128" fill="url(#sk-sky-core)"/>
+      <ellipse cx="44" cy="93" rx="47" ry="48" fill="url(#sk-deep-glow)"/>
+      <ellipse class="sk-mark-glow" cx="50" cy="83" rx="31" ry="32" fill="#2384FF" opacity="0.58" filter="url(#sk-soft)"/>
+      <ellipse cx="96" cy="88" rx="18" ry="32" fill="#1C7BFF" opacity="0.36" filter="url(#sk-softer)"/>
+      <ellipse cx="86" cy="37" rx="28" ry="22" fill="#C6FAFF" opacity="0.48" filter="url(#sk-softer)"/>
+      <!-- thick ice-white inner rim with a soft bloom into the blue body -->
+      <use href="#sk-cloud" fill="none" stroke="#FFFFFF" stroke-width="11.5" opacity="0.46" filter="url(#sk-soft)"/>
+      <use href="#sk-cloud" fill="none" stroke="url(#sk-rim)" stroke-width="7.6" opacity="0.97"/>
+      <use href="#sk-cloud" fill="none" stroke="#FFFFFF" stroke-width="2.2" opacity="0.92"/>
+      <!-- top-left dome highlight -->
+      <ellipse class="sk-sheen" cx="42" cy="30" rx="24" ry="17" transform="rotate(-34 42 30)" fill="url(#sk-glint)"/>
+      <path d="M25 54 C27 36 42 24 61 21 C46 27 36 38 33 56 Z" fill="#FFFFFF" opacity="0.45" filter="url(#sk-soft)"/>
+      <!-- diagonal liquid highlight sweeping across the dome -->
+      <path class="sk-sheen" d="M77 24 C89 30 99 42 103 55 C93 44 84 37 72 32 Z" fill="#F8FCFF" opacity="0.45" filter="url(#sk-soft)"/>
+    </g>
+    <!-- fine periwinkle contour so the mark keeps its silhouette on light desktops -->
+    <use href="#sk-cloud" fill="none" stroke="#648ED8" stroke-opacity="0.62" stroke-width="1.1"/>
+    <use href="#sk-cloud" fill="none" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="0.45"/>
+    <!-- rounded navy fin -->
+    <g class="sk-mark-fin" filter="url(#sk-fin-shadow)">
+      <path d="M45.8 40.6 C51.3 38.4 57.2 42.0 62.4 45.0 L77.8 53.7 C86.2 58.4 88.0 66.4 82.2 71.6 C78.4 74.8 72.5 75.4 67.2 76.6 C65.0 81.3 62.7 87.3 57.3 89.4 C51.5 91.2 46.9 87.2 45.2 81.5 C42.6 72.5 40.2 62.0 40.6 52.0 C40.8 46.2 42.5 42.2 45.8 40.6 Z" fill="url(#sk-fin-fill)"/>
+      <path d="M45.8 40.6 C51.3 38.4 57.2 42.0 62.4 45.0 L77.8 53.7 C86.2 58.4 88.0 66.4 82.2 71.6 C78.4 74.8 72.5 75.4 67.2 76.6 C65.0 81.3 62.7 87.3 57.3 89.4 C51.5 91.2 46.9 87.2 45.2 81.5 C42.6 72.5 40.2 62.0 40.6 52.0 C40.8 46.2 42.5 42.2 45.8 40.6 Z" fill="none" stroke="url(#sk-fin-edge)" stroke-width="0.9"/>
+      <path d="M46.5 44 C48.4 42.3 52.3 42.2 55.7 44.1 C50.8 44.5 47.3 48.4 46.3 55.2 C45.4 51.4 45.3 47.1 46.5 44 Z" fill="#76DEFF" opacity="0.2"/>
+    </g>
+  </g>
+</svg>

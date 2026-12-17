@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'">
+    <title>Skydive Circle</title>
+    <link rel="stylesheet" href="circle.css">
+  </head>
+  <body data-state="hidden" data-locale="zh">
+    <!-- One canvas paints everything that needs compositing: the 35% dim curtain,
+         the destination-out holes that melt along the stroke, the ice-blue gradient
+         stroke and its comet tail. Rebuilt from state once per animation frame. -->
+    <canvas id="stage" aria-hidden="true"></canvas>
+
+    <!-- Ice-blue reticle that follows the OS cursor (and becomes the pen tip). -->
+    <div id="crosshair" aria-hidden="true">
+      <span class="ch-glow"></span>
+      <span class="ch-ring"></span>
+      <span class="ch-arm ch-arm-n"></span>
+      <span class="ch-arm ch-arm-e"></span>
+      <span class="ch-arm ch-arm-s"></span>
+      <span class="ch-arm ch-arm-w"></span>
+      <span class="ch-dot"></span>
+    </div>
+
+    <!-- Live W × H badge beside the pen tip. -->
+    <div id="size-badge" hidden aria-hidden="true"><span id="size-badge-text"></span></div>
+
+    <!-- 0.9.2 adjust state: four corner handles around the snapped outline,
+         a glass shape switcher (手绘 / 椭圆 / 矩形) and the ✓ confirm button. -->
+    <div id="adjust-layer" hidden>
+      <button class="corner-handle" type="button" data-corner="nw" aria-label="调整左上角"></button>
+      <button class="corner-handle" type="button" data-corner="ne" aria-label="调整右上角"></button>
+      <button class="corner-handle" type="button" data-corner="se" aria-label="调整右下角"></button>
+      <button class="corner-handle" type="button" data-corner="sw" aria-label="调整左下角"></button>
+      <div id="adjust-bar" role="toolbar" aria-label="调整圈选形状">
+        <div id="shape-pills" role="group" aria-label="形状">
+          <button class="shape-pill" type="button" data-shape="free" aria-pressed="false">
+            <svg viewBox="0 0 18 18" aria-hidden="true" focusable="false">
+              <path d="M2.4 10.8c2.2-6.4 4.5-6.4 6.6-1.6s4.2 4.2 6.6-2.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>
+            </svg>
+            <span data-shape-label>手绘</span>
+          </button>
+          <button class="shape-pill" type="button" data-shape="ellipse" aria-pressed="false">
+            <svg viewBox="0 0 18 18" aria-hidden="true" focusable="false">
+              <ellipse cx="9" cy="9" rx="6.6" ry="4.8" fill="none" stroke="currentColor" stroke-width="1.6"></ellipse>
+            </svg>
+            <span data-shape-label>椭圆</span>
+          </button>
+          <button class="shape-pill" type="button" data-shape="rect" aria-pressed="false">
+            <svg viewBox="0 0 18 18" aria-hidden="true" focusable="false">
+              <rect x="2.8" y="4" width="12.4" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"></rect>
+            </svg>
+            <span data-shape-label>矩形</span>
+          </button>
+        </div>
+        <span class="adjust-divider" aria-hidden="true"></span>
+        <button id="adjust-confirm" type="button" aria-label="确认圈选形状" data-adjust-control>
+          <span class="confirm-check" aria-hidden="true">✓</span>
+          <span id="adjust-confirm-label">确认</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Bottom glass instruction pill; changes copy while drawing / on confirm. -->
+    <div id="hint" aria-hidden="true">
+      <span id="hint-dot"></span>
+      <span id="hint-text"></span>
+    </div>
+
+    <!-- Soft, non-error notice (e.g. 再画大一点). -->
+    <div id="toast" role="status" aria-live="polite" hidden></div>
+
+    <script type="module" src="circle.js"></script>
+  </body>
+</html>

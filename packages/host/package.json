@@ -1,0 +1,35 @@
+{
+  "name": "@dsh-skydive/host",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Host-side Skydive plugin. Starts the top-screen indicator helper and owns its Computer Use session and guidance annotations.",
+  "main": "lib/index.js",
+  "types": "lib/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib"
+  ],
+  "scripts": {
+    "build": "tsdown"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@dsh-skydive/helper": "file:../helper",
+    "@dsh-skydive/native-selection": "file:../native-selection",
+    "@dsh-skydive/voice": "file:../voice",
+    "koffi": "^3.1.0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-home-paths": ">=0.1.7-rc.2 <0.4.0-0"
+  },
+  "devDependencies": {
+    "@deepseek-ai/dsh-home-paths": "0.3.0-rc.1"
+  }
+}

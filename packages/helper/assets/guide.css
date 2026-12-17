@@ -1,0 +1,97 @@
+:root {
+  --guide-stroke: #ffffff;
+  --guide-accent: #4D6BFE;
+  --guide-glow: rgba(77, 107, 254, 0.9);
+  --guide-soft: rgba(77, 107, 254, 0.18);
+}
+
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 300ms ease;
+  pointer-events: none;
+}
+
+#stage.visible {
+  opacity: 1;
+}
+
+#stage.leaving {
+  opacity: 0;
+}
+
+#shapes {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+#shapes .guide-shape {
+  fill: var(--guide-soft);
+  stroke: var(--guide-stroke);
+  stroke-width: 2.5;
+  vector-effect: non-scaling-stroke;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 4px var(--guide-glow)) drop-shadow(0 0 9px rgba(77, 107, 254, 0.45));
+}
+
+#shapes .guide-arrow {
+  fill: none;
+  stroke: var(--guide-stroke);
+  stroke-width: 2.5;
+  vector-effect: non-scaling-stroke;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 4px var(--guide-glow)) drop-shadow(0 0 9px rgba(77, 107, 254, 0.45));
+}
+
+#labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.guide-label {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  max-width: 320px;
+  box-sizing: border-box;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(11, 14, 23, 0.9);
+  color: #F2F5FF;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 6px 20px rgba(11, 14, 23, 0.35), 0 0 12px rgba(77, 107, 254, 0.35);
+  backdrop-filter: blur(12px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #stage {
+    transition: none;
+  }
+}

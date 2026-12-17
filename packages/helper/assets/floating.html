@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' dsh-app://app; img-src 'self' data:; frame-src dsh-app://app">
+    <title id="page-title"></title>
+    <link rel="stylesheet" href="theme.css">
+    <link rel="stylesheet" href="vendor/katex/katex.min.css">
+    <link rel="stylesheet" href="floating.css">
+    <link rel="stylesheet" href="chat.css">
+    <link rel="stylesheet" href="skydive-bar.css">
+  </head>
+  <body data-state="idle" data-voice-state="off" data-voice-mode="off" data-dock="center" data-mode="collapsed">
+    <div id="widget">
+      <!-- Ice-cloud mark: the hover X lives beside (not inside) the drag/click button. -->
+      <div id="indicator" data-state="idle" data-voice-state="off">
+        <div id="mark-shell">
+          <button id="ball" type="button" aria-label="Skydive" title="告诉 Skydive 你要做什么">
+            <span id="ball-aurora" aria-hidden="true"></span>
+            <span id="ball-ripple" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span id="ball-ring" aria-hidden="true"></span>
+            <span id="ball-avatar" aria-hidden="true"><img id="ball-gif" src="deepseek-whale.svg" alt="" draggable="false"></span>
+            <span id="ball-holo" aria-hidden="true"></span>
+            <span id="ball-shine" aria-hidden="true"></span>
+            <span id="voice-ring" aria-hidden="true"></span>
+          </button>
+          <button id="minimize" type="button" aria-label="最小化" title="最小化（聆听继续）">
+            <svg viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+              <path d="M2.6 2.6 9.4 9.4M9.4 2.6 2.6 9.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Glass status capsule: always part of the bar, shown only when there is something to say. -->
+      <div id="capsule" data-kind="idle" data-voice="off" hidden aria-hidden="true">
+        <button id="capsule-main" type="button" tabindex="-1">
+          <span id="capsule-wave" class="sk-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <span id="status-line" role="status" aria-live="polite"></span>
+        </button>
+        <button id="stop" type="button" hidden aria-label="停止" title="停止">
+          <span class="sk-stop-square" aria-hidden="true"></span>
+        </button>
+      </div>
+
+      <!-- Expanded input bar: replaces the capsule below the mark, same screen anchor. -->
+      <form id="composer" aria-hidden="true">
+        <button id="conversation-toggle" type="button" aria-label="对话" aria-expanded="false" title="展开对话">
+          <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+            <path d="M4 6.1A2.9 2.9 0 0 1 6.9 3.2h6.2A2.9 2.9 0 0 1 16 6.1v4.3a2.9 2.9 0 0 1-2.9 2.9H9l-3.7 2.5v-2.6A2.9 2.9 0 0 1 4 10.4V6.1Z" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round"></path>
+            <path d="M7.2 7.3h5.6M7.2 9.9h3.6" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"></path>
+          </svg>
+          <span class="sk-chevron" aria-hidden="true"></span>
+        </button>
+        <div id="selection-chip" hidden>
+          <span id="selection-chip-text"></span>
+          <button id="selection-chip-dismiss" type="button"></button>
+        </div>
+        <div id="lasso-chip" hidden>
+          <img id="lasso-chip-image" alt="">
+          <div id="lasso-chip-copy">
+            <strong id="lasso-chip-title"></strong>
+            <span id="lasso-chip-meta"></span>
+          </div>
+          <button id="lasso-chip-dismiss" type="button"></button>
+        </div>
+        <label id="input-label" for="prompt"></label>
+        <div id="prompt" class="prompt-empty" role="textbox" aria-multiline="true" aria-labelledby="input-label" contenteditable="true" spellcheck="false"></div>
+        <button id="circle-toggle" type="button" aria-label="圈选屏幕区域 · 按住 Alt 拖一圈" title="圈选屏幕区域 · 按住 Alt 拖一圈">
+          <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+            <path d="M3.2 7.1V5.5c0-1.27 1.03-2.3 2.3-2.3h1.6M12.9 3.2h1.6c1.27 0 2.3 1.03 2.3 2.3v1.6M16.8 12.9v1.6c0 1.27-1.03 2.3-2.3 2.3h-1.6M7.1 16.8H5.5c-1.27 0-2.3-1.03-2.3-2.3v-1.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>
+            <circle cx="10" cy="10" r="2.7" fill="none" stroke="currentColor" stroke-width="1.55"></circle>
+            <circle cx="10" cy="10" r="0.95" fill="currentColor"></circle>
+          </svg>
+        </button>
+        <button id="voice-toggle" type="button" data-voice="off" aria-label="开始聆听" aria-pressed="false" title="开始聆听">
+          <span class="sk-vicon sk-vicon-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <svg class="sk-vicon sk-vicon-mic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <rect x="8.8" y="2.8" width="6.4" height="11" rx="3.2" fill="none" stroke="currentColor" stroke-width="1.8"></rect>
+            <path d="M5.4 11.4v.5a6.6 6.6 0 0 0 13.2 0v-.5M12 18.5v2.7M8.8 21.2h6.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+            <path d="M4.2 4.2 19.8 19.8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"></path>
+          </svg>
+        </button>
+      </form>
+
+      <!-- Compact conversation dropdown: hidden by default, auto-opens for cards. -->
+      <section id="panel" hidden>
+        <header id="panel-toolbar" class="sk-panel-toolbar">
+          <div class="sk-panel-title-wrap">
+            <span class="sk-panel-skydive" aria-hidden="true"></span>
+            <span id="panel-title">对话</span>
+          </div>
+          <div class="sk-toolbar-actions">
+            <div id="permission">
+              <button id="permission-button" type="button" aria-haspopup="listbox" aria-expanded="false">
+                <span class="sk-access-dot" aria-hidden="true"></span>
+                <span id="permission-label"></span>
+                <svg viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+                  <path d="M3 4.5 6 8l3-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
+                </svg>
+              </button>
+              <ul id="permission-menu" role="listbox" hidden></ul>
+            </div>
+            <button id="history" type="button" aria-pressed="false">
+              <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"></circle>
+                <path d="M8 4.5v4l2.5 1.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+            </button>
+            <button id="new-conversation" type="button">+</button>
+            <button id="panel-stop" type="button" hidden aria-label="停止" title="停止">
+              <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                <rect x="4.5" y="4.5" width="7" height="7" rx="1.75" fill="currentColor"></rect>
+              </svg>
+            </button>
+          </div>
+        </header>
+        <div id="agent-strip" role="list" hidden></div>
+        <div id="transcript" role="log" aria-live="polite"></div>
+        <button id="transcript-jump" type="button" hidden></button>
+        <div id="question" hidden>
+          <div class="question-card">
+            <header class="question-heading">
+              <div class="question-heading-text">
+                <p id="question-eyebrow" hidden></p>
+                <h2 id="question-title"></h2>
+              </div>
+              <button id="question-cancel" type="button"></button>
+            </header>
+            <p id="question-detail" hidden></p>
+            <div id="question-options"></div>
+            <textarea id="question-custom" rows="1" hidden></textarea>
+            <p id="question-error" role="status" hidden></p>
+            <footer class="question-footer">
+              <div id="question-pager" class="question-pager" hidden>
+                <button id="question-prev" type="button"></button>
+                <span id="question-progress"></span>
+                <button id="question-next-nav" type="button"></button>
+              </div>
+              <div class="question-actions">
+                <button id="question-skip" type="button"></button>
+                <button id="question-continue" type="button"></button>
+              </div>
+            </footer>
+          </div>
+        </div>
+        <div id="approval" hidden>
+          <div class="approval-card">
+            <header class="approval-heading">
+              <p id="approval-eyebrow"></p>
+              <h2 id="approval-title"></h2>
+            </header>
+            <dl class="approval-fields">
+              <div><dt id="approval-purpose-label"></dt><dd id="approval-purpose"></dd></div>
+              <div><dt id="approval-device-label"></dt><dd id="approval-device"></dd></div>
+              <div><dt id="approval-operation-label"></dt><dd id="approval-operation"></dd></div>
+              <div><dt id="approval-target-label"></dt><dd id="approval-target"></dd></div>
+              <div id="approval-extra-row" hidden><dt id="approval-extra-label"></dt><dd id="approval-extra"></dd></div>
+            </dl>
+            <p id="approval-error" role="status" hidden></p>
+            <footer class="approval-actions">
+              <button id="approval-reject" type="button"></button>
+              <button id="approval-allow" type="button"></button>
+            </footer>
+          </div>
+        </div>
+        <div id="history-list" role="listbox" hidden></div>
+        <div id="tcc-gate" hidden>
+          <button id="tcc-dismiss" type="button"></button>
+          <h2 id="tcc-title"></h2>
+          <p id="tcc-app"></p>
+          <div class="tcc-row">
+            <h3 id="tcc-screen-name"></h3>
+            <p id="tcc-screen-reason"></p>
+            <p id="tcc-screen-path"></p>
+            <p id="tcc-screen-status"></p>
+            <button id="tcc-screen-open" type="button"></button>
+          </div>
+          <div class="tcc-row">
+            <h3 id="tcc-accessibility-name"></h3>
+            <p id="tcc-accessibility-reason"></p>
+            <p id="tcc-accessibility-path"></p>
+            <p id="tcc-accessibility-status"></p>
+            <button id="tcc-accessibility-open" type="button"></button>
+          </div>
+          <p id="tcc-footer"></p>
+          <div class="tcc-actions">
+            <button id="tcc-later" type="button"></button>
+            <button id="tcc-relaunch" type="button" hidden></button>
+          </div>
+        </div>
+        <p id="status" role="status"></p>
+      </section>
+
+      <p id="hint" role="status" hidden></p>
+      <div id="voice-caption" role="status" aria-live="polite" hidden>
+        <span id="voice-caption-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span id="voice-caption-text"></span>
+      </div>
+    </div>
+    <button id="lasso-ball" type="button" data-skin="classic" aria-label="圈选截图"><span id="lasso-balance"></span></button>
+    <script type="module" src="shell.js"></script>
+  </body>
+</html>
