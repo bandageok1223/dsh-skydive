@@ -55,9 +55,10 @@ An ice-blue glass whale lives at the top of your desktop. Click it and the typin
 
 **Requirements**: Windows x64 or macOS. Built and tested against DeepSeek Harness `0.3.0-rc.2`; declared range `>=0.1.7-rc.2 <0.4.0-0`. On Linux the plugin loads and background code sessions work; the top desktop widget targets Windows and macOS.
 
+Download the latest `dsh-skydive-1.2.0.tgz` from [GitHub Releases](https://github.com/bandageok1223/dsh-skydive/releases/latest), then:
+
 ```sh
-# From npm
-dsh plugin add dsh-skydive
+dsh plugin add ./dsh-skydive-1.2.0.tgz
 ```
 
 <details>
@@ -66,6 +67,8 @@ dsh plugin add dsh-skydive
 Requires Node.js `^22.19.0 || >=24.0.0` and pnpm `11.7.0`.
 
 ```sh
+git clone https://github.com/bandageok1223/dsh-skydive.git
+cd dsh-skydive
 pnpm install
 pnpm build
 pnpm --filter dsh-skydive run pack -- --version 1.2.0

@@ -55,9 +55,10 @@
 
 **环境**：Windows x64 或 macOS；按 DeepSeek Harness `0.3.0-rc.2` 构建与验证，兼容范围 `>=0.1.7-rc.2 <0.4.0-0`。Linux 可加载插件，后台代码会话照常工作，顶部标识为 Windows/macOS 桌面提供。
 
+从 [GitHub Releases](https://github.com/bandageok1223/dsh-skydive/releases/latest) 下载最新的 `dsh-skydive-1.2.0.tgz`，然后：
+
 ```sh
-# 从 npm 安装
-dsh plugin add dsh-skydive
+dsh plugin add ./dsh-skydive-1.2.0.tgz
 ```
 
 <details>
@@ -66,6 +67,8 @@ dsh plugin add dsh-skydive
 需要 Node.js `^22.19.0 || >=24.0.0` 与 pnpm `11.7.0`。
 
 ```sh
+git clone https://github.com/bandageok1223/dsh-skydive.git
+cd dsh-skydive
 pnpm install
 pnpm build
 pnpm --filter dsh-skydive run pack -- --version 1.2.0
