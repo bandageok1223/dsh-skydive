@@ -2216,6 +2216,85 @@ window.__ModuleLoader__.load({
     const inject = ['slots']
 
     function apply(ctx) {
+      ctx.inject(['sessions', 'layout'], () => ctx.effect(() => {
+        const list = ctx.get('sessions').list
+        const panel = ctx.get('layout').panelInfo
+        const tab = globalThis.crypto.randomUUID()
+        let focusedAt = 0
+        let sequence = 0
+        let selected
+        let pending
+        let hidden = false
+
+        function publish(sessionId, closed = false) {
+          if (!focusedAt) return
+          void request('/.dsh-skydive/voice-session', {
+            method: 'POST',
+            keepalive: true,
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ tab, focusedAt, sequence: ++sequence, sessionId, closed }),
+          }).catch(() => {})
+        }
+
+        function currentSession() {
+          if (panel.getSnapshot().activePanelId !== null) return null
+          const active = Object.values(list.getSnapshot().byId)
+            .filter(row => (row.retainedBy.mainView ?? 0) > 0)
+          const [row] = active
+          return active.length === 1 && row.origin !== 'subagent' ? row.id : null
+        }
+
+        function update(force = false) {
+          if (hidden || document.visibilityState !== 'visible') return
+          const next = currentSession()
+          if (force || next !== selected) {
+            selected = next
+            publish(next)
+          }
+        }
+
+        function schedule() {
+          clearTimeout(pending)
+          pending = setTimeout(update, 0)
+        }
+
+        function focus() {
+          if (hidden || document.visibilityState !== 'visible' || !document.hasFocus()) return
+          focusedAt = Math.max(Date.now(), focusedAt + 1)
+          update(true)
+        }
+
+        function close() {
+          hidden = true
+          publish(null, true)
+        }
+
+        function show() {
+          hidden = false
+          focus()
+        }
+
+        const disposeList = list.subscribe(schedule)
+        const disposePanel = panel.subscribe(schedule)
+        const heartbeat = setInterval(() => update(true), 4000)
+        window.addEventListener('focus', focus)
+        window.addEventListener('pagehide', close)
+        window.addEventListener('pageshow', show)
+        document.addEventListener('visibilitychange', focus)
+        focus()
+
+        return () => {
+          close()
+          disposeList()
+          disposePanel()
+          clearInterval(heartbeat)
+          clearTimeout(pending)
+          window.removeEventListener('focus', focus)
+          window.removeEventListener('pagehide', close)
+          window.removeEventListener('pageshow', show)
+          document.removeEventListener('visibilitychange', focus)
+        }
+      }, 'dsh-skydive: current voice session'))
       // Rewrite the node, don't just skip when it exists: a hot reload keeps the previous
       // run's <style> in the document, and an early return would leave old rules applied
       // to markup that already expects the new ones.

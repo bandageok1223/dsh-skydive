@@ -43,6 +43,14 @@ const PREFIX = '/.dsh-skydive'
 const MESH_PREFIX = `${PREFIX}/mesh`
 const HELPER_HEADER = 'x-dsh-skydive-helper'
 
+export interface WebVoiceSelection {
+  tab: string
+  focusedAt: number
+  sequence: number
+  sessionId: string | null
+  closed: boolean
+}
+
 const DEFAULT_MESH_SERVER = 'https://mesh.skydive.example'
 
 /**
@@ -135,6 +143,8 @@ export interface SkydiveControl {
   helperPhase?(): string
   /** The pending ball-initiated jump target, or null once consumed or expired. */
   takeJump(): { sessionId: string; at: number } | null
+  /** Record a local DSH Web tab's current conversation for voice input. */
+  noteWebVoiceSession?(selection: WebVoiceSelection): void
   /** Consumes the jump target armed by a matching bookmark click. */
   confirmJump(sessionId: string): void
   /** The pending ball-initiated floating-ball-settings target, or null once confirmed or expired. */
@@ -393,6 +403,27 @@ async function handle(
       return
     }
     sendJson(res, 200, await snapshot(deps))
+    return
+  }
+  if (method === 'POST' && path === `${PREFIX}/voice-session`) {
+    const address = req.socket?.remoteAddress
+    const loopback = address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1'
+    if (!loopback || peer?.principal?.kind !== 'owner' || req.headers['sec-fetch-site'] !== 'same-origin') {
+      sendJson(res, 403, { error: 'local-owner-voice-session-required' })
+      return
+    }
+    const selection = asRecord(await readJson(req))
+    const { tab, focusedAt, sequence, sessionId, closed } = selection ?? {}
+    if (typeof tab !== 'string' || !/^[0-9a-f-]{36}$/i.test(tab)
+      || typeof focusedAt !== 'number' || !Number.isSafeInteger(focusedAt) || focusedAt <= 0 || focusedAt > Date.now() + 5000
+      || typeof sequence !== 'number' || !Number.isSafeInteger(sequence) || sequence <= 0
+      || !(sessionId === null || typeof sessionId === 'string' && /^[a-z0-9._-]{1,128}$/i.test(sessionId))
+      || typeof closed !== 'boolean') {
+      sendJson(res, 400, { error: 'invalid-voice-session' })
+      return
+    }
+    deps.control.noteWebVoiceSession?.({ tab, focusedAt, sequence, sessionId, closed })
+    sendJson(res, 200, { ok: true })
     return
   }
   // Bookmark jumps sit above the platform gate: the target is armed by the ball,

@@ -266,6 +266,8 @@ function loadSection(hooks = {}) {
   }
   runInContext(readFileSync(join(here, '../client.js'), 'utf8'), createContext(sandbox))
   const ctx = {
+    // This fixture doesn't provide the session navigation or layout services.
+    inject() {},
     slots: {
       inject(_name, register) { register() },
       register(spec, Component) {
