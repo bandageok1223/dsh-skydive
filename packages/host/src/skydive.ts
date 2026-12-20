@@ -42,6 +42,7 @@ import {
   type WorkspaceSafety,
 } from './history.ts'
 import { moveToOsTrash, osTrashAvailable } from './os-trash.ts'
+import { isObservationOnlyCuaArguments } from './cua-observation.ts'
 import { inheritedReasoningEffort, refreshModelFallback } from './model-defaults.ts'
 import { openMainWindow } from './open-main.ts'
 import {
@@ -506,6 +507,19 @@ export class SkydiveRuntime {
   /** submitPrompt is awaiting session setup before beginTurn sets turnRunning. */
   private promptStarting = false
   private turnInterrupted = false
+  /**
+   * Voice-action phase. A completed root tool is visible to the user (and the
+   * desktop has changed) before the model finishes its trailing explanation.
+   * A fresh voice command in this window supersedes that closing bookkeeping;
+   * it must not wait behind "已记下…完成后接着做". An in-flight tool or an
+   * explicitly accumulated voiceQueue still keeps normal safe ordering.
+   */
+  private awaitingNextStep = false
+  private closingTurn = false
+  /** Running root-tool blocks proven to be observation-only CUA programs. */
+  private readonly observationOnlyTools = new Set<string>()
+  /** Root tool calls admitted by official tool/call but not yet settled by tool/result. */
+  private readonly activeToolCalls = new Map<string, string>()
   /** Windows physical-input watcher active while a turn runs (see {@link beginTurn}). */
   private takeoverMonitor: TakeoverMonitor | undefined
   /** Windows-only global Alt watcher for Circle-to-Ask, alive for the whole runtime. */
@@ -1348,7 +1362,16 @@ export class SkydiveRuntime {
    * never stops TTS and a queued addition never cancels the running turn.
    */
   private routeVoiceUtterance(text: string): VoiceRouteDecision {
-    const busy = this.turnRunning || this.promptStarting || this.pendingPrompt !== undefined
+    // Once the last root tool has returned there is no in-flight side effect to
+    // protect. The model may still be waiting for its next token or speaking a
+    // closing summary, but a new spoken command can safely preempt that phase.
+    // Keep the existing soft queue for genuine in-flight work and for already
+    // queued additions so no earlier request is silently reordered or dropped.
+    const observationOnly = this.onlyObservationToolsRunning()
+    const canSupersedeClosing = this.turnRunning && !this.promptStarting
+      && this.pendingPrompt === undefined && this.voiceQueue.length === 0
+      && (this.awaitingNextStep || this.closingTurn || observationOnly)
+    const busy = !canSupersedeClosing && (this.turnRunning || this.promptStarting || this.pendingPrompt !== undefined)
     const classified = classifyVoiceUtterance(text, { busy })
     if (classified.action === 'ignore') {
       return { action: 'ignore', text: classified.text, reason: classified.reason }
@@ -1372,6 +1395,9 @@ export class SkydiveRuntime {
 
     if (classified.action === 'stop') return { action: 'stop', text: cleaned, reason: 'explicit-stop' }
     if (classified.action === 'interrupt') return { action: 'interject', text: cleaned, reason: 'explicit-correction' }
+    if (canSupersedeClosing && classified.action === 'command') {
+      return { action: 'interject', text: cleaned, reason: observationOnly ? 'observation-only-superseded' : this.awaitingNextStep ? 'post-action-new-instruction' : 'closing-answer-superseded' }
+    }
     if (busy) return { action: 'queue', text: cleaned, reason: this.pendingPrompt ? 'busy-old-turn-cancelling' : 'busy-additive' }
     return { action: 'interject', text: cleaned, reason: 'idle-command' }
   }
@@ -1398,7 +1424,7 @@ export class SkydiveRuntime {
     }
     this.lastUserBlockKey = item.key
     this.block(item.key, 'user', trimmed, false, 'set')
-    this.status(this.voiceQueue.length === 1 ? '已记下，当前任务完成后接着做' : `已排队 ${this.voiceQueue.length} 条，当前任务完成后一起接着做`)
+    this.status(this.voiceQueue.length === 1 ? '前一步还在执行，这条已排为下一步' : `前一步还在执行，已排入 ${this.voiceQueue.length} 条下一步指令`)
   }
 
   /** Drop soft-queued additions together with their optimistic user bubbles. */
@@ -1406,11 +1432,11 @@ export class SkydiveRuntime {
     for (const item of this.voiceQueue.splice(0)) this.dropBlock(item.key)
   }
 
-  /** Start all voice additions collected during the previous turn as one next turn. */
-  private startQueuedVoice(): boolean {
-    if (this.voiceQueue.length === 0 || this.sessionId === undefined) return false
+  /** Replace queued optimistic bubbles with one owned user bubble ready to submit. */
+  private claimQueuedVoiceForDisplay(): { text: string; key: string; lassoId?: string } | undefined {
+    if (this.voiceQueue.length === 0 || this.sessionId === undefined) return undefined
     const joined = takeQueuedVoice(this.voiceQueue, this.sessionId)
-    if (!joined) return false
+    if (!joined) return undefined
     for (const key of joined.keys) this.dropBlock(key)
     const key = `user:${randomUUID()}`
     this.lastUserBlockKey = key
@@ -1422,8 +1448,31 @@ export class SkydiveRuntime {
     for (const id of joined.lassoIds) {
       if (id !== lassoId) this.lasso.dismiss(id)
     }
-    void this.submitPrompt(joined.text, lassoId)
+    return { text: joined.text, key, ...(lassoId === undefined ? {} : { lassoId }) }
+  }
+
+  /** Start all voice additions collected during the previous turn as one next turn. */
+  private startQueuedVoice(): boolean {
+    const claimed = this.claimQueuedVoiceForDisplay()
+    if (!claimed) return false
+    void this.submitPrompt(claimed.text, claimed.lassoId)
     return true
+  }
+
+  /**
+   * The action the user was waiting for has returned. If newer speech was
+   * queued while it was in flight, promote that speech NOW: abort the model's
+   * optional self-review/trailing narration and let the normal hard-preempt
+   * path start the queued instruction as soon as the old turn closes. Nothing
+   * runs while a mutating tool is in flight; this only fires after its result
+   * has settled and no other root tool remains active.
+   */
+  private promoteQueuedVoiceAfterAction(): void {
+    if (this.replaying || !this.turnRunning || this.promptStarting || this.pendingPrompt !== undefined) return
+    if (this.voiceQueue.length === 0 || this.sessionId === undefined) return
+    const claimed = this.claimQueuedVoiceForDisplay()
+    if (!claimed) return
+    void this.preempt(claimed.text, claimed.key, claimed.lassoId)
   }
 
   /** Start the command waiting for the old turn's turn/end. */
@@ -1683,9 +1732,18 @@ export class SkydiveRuntime {
     if (type === 'tool/call') {
       const name = toolName(data)
       if (!name) return
+      this.awaitingNextStep = false
+      this.closingTurn = false
       const id = callId(data)
       const existing = id ? undefined : this.runningTool(name)
       const key = id ? `tool:${id}` : existing ?? `tool:${seq}`
+      const rawArguments = asRecord(data)?.arguments
+      this.activeToolCalls.set(key, name)
+      if (name === 'cua_run_code' && isObservationOnlyCuaArguments(rawArguments)) {
+        this.observationOnlyTools.add(key)
+      } else {
+        this.observationOnlyTools.delete(key)
+      }
       this.block(key, 'tool', name, false, 'set', {
         args: clip(toolArguments(data), 4000),
       })
@@ -1729,7 +1787,16 @@ export class SkydiveRuntime {
       meta: clip(jsonText(record.meta), 12000),
       cwd: this.sessionCwd(),
     }
+    this.activeToolCalls.delete(key)
+    this.observationOnlyTools.delete(key)
     this.block(key, 'tool', name, false, 'set', detail)
+    // A root tool returned. If the model emits another tool call we clear this
+    // again on its first delta; until then a fresh voice instruction wins.
+    if (!this.hasRunningTool()) {
+      this.awaitingNextStep = true
+      this.closingTurn = false
+      this.promoteQueuedVoiceAfterAction()
+    }
   }
 
   private sessionCwd(): string {
@@ -1758,6 +1825,8 @@ export class SkydiveRuntime {
       if (chunk.type === 'tool-call-delta') {
         // The model has started a tool call. Anything it said before this belongs to a
         // mid-turn step; tell voice now, not when the tool block gets its name or result.
+        this.awaitingNextStep = false
+        this.closingTurn = false
         const stepKey = `${turn}:${step}`
         if (!this.replaying && !this.toolVoiceSteps.has(stepKey)) {
           this.toolVoiceSteps.add(stepKey)
@@ -1806,6 +1875,9 @@ export class SkydiveRuntime {
     const parts: unknown[] = typeof content === 'string'
       ? [{ type: 'text', text: content }]
       : Array.isArray(content) ? content : []
+    const hasToolCall = parts.some(part => partKind(asRecord(part)) === 'tool')
+    this.awaitingNextStep = false
+    this.closingTurn = !hasToolCall && record.interrupted !== true
     const transient = this.stepBlocks.get(`${turn}:${step}`) ?? []
     this.stepBlocks.delete(`${turn}:${step}`)
     const writtenKeys: string[] = []
@@ -1880,6 +1952,19 @@ export class SkydiveRuntime {
     return undefined
   }
 
+  private hasRunningTool(): boolean {
+    return this.activeToolCalls.size > 0
+  }
+
+  /** At least one tool is running and every running tool is a known CUA observation program. */
+  private onlyObservationToolsRunning(): boolean {
+    if (this.activeToolCalls.size === 0) return false
+    for (const key of this.activeToolCalls.keys()) {
+      if (!this.observationOnlyTools.has(key)) return false
+    }
+    return true
+  }
+
   /**
    * Start (or adopt) a turn. The epoch is what lets stopTurn tell whether its await
    * still owns the turn it was asked to cancel.
@@ -1887,6 +1972,10 @@ export class SkydiveRuntime {
   private beginTurn(): void {
     this.turnEpoch += 1
     this.turnRunning = true
+    this.awaitingNextStep = false
+    this.closingTurn = false
+    this.activeToolCalls.clear()
+    this.observationOnlyTools.clear()
     this.selection.setSessionRunning(true)
     this.broadcast({ type: 'turn', running: true })
     this.voice.beginTurn()
@@ -1896,6 +1985,10 @@ export class SkydiveRuntime {
   private finishTurn(): void {
     this.stopTakeoverWatch()
     this.turnRunning = false
+    this.awaitingNextStep = false
+    this.closingTurn = false
+    this.activeToolCalls.clear()
+    this.observationOnlyTools.clear()
     this.idleWarned = false
     this.selection.setSessionRunning(false)
     for (const key of [...this.blockOrder]) {
@@ -3312,6 +3405,10 @@ export class SkydiveRuntime {
     this.watermark = 0
     this.turnRunning = false
     this.promptStarting = false
+    this.awaitingNextStep = false
+    this.closingTurn = false
+    this.activeToolCalls.clear()
+    this.observationOnlyTools.clear()
     this.attemptPositions.clear()
     this.lastAttemptByStep.clear()
     this.stepBlocks.clear()

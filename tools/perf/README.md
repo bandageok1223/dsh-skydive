@@ -4,6 +4,17 @@
 输出每轮耗时、工具 / 官方 CUA PTC 细分、异常统计，用于性能基线与优化后复测。
 不修改会话文件、不依赖 DSH 运行时。
 
+另提供 `analyze-stream-latency.mjs`：从最终 `assistant/message.stream` 首个时间戳计算提供方
+**首 token 延迟（TTFT）**与实际解码流时间，对比 root `cua_run_code`/`pwsh` 工具耗时，
+并统计 `cua_run_code` 源码中字面 `setTimeout` 的声明上限、图像 offload 与失败重试。
+用于判断慢在模型路由/上下文，还是桌面执行：
+
+```powershell
+node tools/perf/analyze-stream-latency.mjs <session.jsonl.zstd | session.jsonl> [--json] [--last N]
+```
+
+其中 `literalSleepMs` 是静态声明上界：条件分支可能不执行，或实际等待被页面耗时覆盖，不能直接当可节省墙钟。
+
 ## 用法
 
 ```powershell

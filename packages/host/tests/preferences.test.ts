@@ -46,8 +46,8 @@ describe('profile preferences', () => {
     // Nothing has been checked yet: no remembered version, and the automatic check is on.
     assert.deepEqual(store.updateRecord(), { checkedAt: 0, latestVersion: '', notifiedVersion: '', autoCheck: true, lastError: '' })
     assert.equal(store.contextAutoRenew(), true)
-    assert.equal(store.contextTokenThreshold(), 200_000)
-    assert.deepEqual(store.contextPolicy(), { autoRenew: true, tokenThreshold: 200_000 })
+    assert.equal(store.contextTokenThreshold(), 100_000)
+    assert.deepEqual(store.contextPolicy(), { autoRenew: true, tokenThreshold: 100_000 })
     assert.equal(store.hasExplicitOverlayModel(), false)
   })
 
@@ -56,7 +56,7 @@ describe('profile preferences', () => {
     const store = new ProfileStore(path)
     store.setContextAutoRenew(false)
     assert.equal(new ProfileStore(path).contextAutoRenew(), false)
-    assert.equal(new ProfileStore(path).contextTokenThreshold(), 200_000)
+    assert.equal(new ProfileStore(path).contextTokenThreshold(), 100_000)
     store.setContextTokenThreshold(160_000)
     assert.deepEqual(new ProfileStore(path).contextPolicy(), { autoRenew: false, tokenThreshold: 160_000 })
     store.setContextPolicy({ autoRenew: true })
@@ -71,7 +71,7 @@ describe('profile preferences', () => {
     writeFileSync(join(path, 'skydive-context.json'), JSON.stringify({ autoRenew: false, tokenThreshold: 1 }))
     assert.deepEqual(new ProfileStore(path).contextPolicy(), { autoRenew: false, tokenThreshold: 16_000 })
     writeFileSync(join(path, 'skydive-context.json'), '{')
-    assert.deepEqual(new ProfileStore(path).contextPolicy(), { autoRenew: true, tokenThreshold: 200_000 })
+    assert.deepEqual(new ProfileStore(path).contextPolicy(), { autoRenew: true, tokenThreshold: 100_000 })
   })
 
   it('starts the lasso ball at the bottom with the balance on, and keeps saved choices', () => {

@@ -1,0 +1,25 @@
+name: 💡 功能或场景建议 / Feature request
+description: 分享一个真实工作流、平台支持或可复用的改进。
+title: "[Idea] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: workflow
+    attributes:
+      label: 真实工作流
+      description: 你现在怎样完成这件事？希望用语音、文字还是圈选触发？需要哪些完成证据？
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 你希望 Skydive 怎么做
+      description: 可以是新应用适配、感知能力、更快路径、界面改进或文档示例。
+  - type: dropdown
+    id: contribute
+    attributes:
+      label: 你愿意帮助验证吗？
+      options:
+        - 可以，愿意用脱敏步骤复测
+        - 可以提供示例但不便测试
+        - 只是建议

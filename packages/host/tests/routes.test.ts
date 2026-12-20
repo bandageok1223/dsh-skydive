@@ -270,7 +270,7 @@ describe('settings routes', () => {
     assert.equal(snapshot.indicatorSize, 48)
     assert.equal(snapshot.annotationDurationMs, 5000)
     assert.equal(snapshot.contextAutoRenew, true)
-    assert.equal(snapshot.contextTokenThreshold, 200_000)
+    assert.equal(snapshot.contextTokenThreshold, 100_000)
     assert.deepEqual(snapshot.agentStatus, {
       sessionId: 'session-live',
       provider: 'deepseek-official',
@@ -362,7 +362,7 @@ describe('settings routes', () => {
     await handler(request('POST', '/.dsh-skydive/context-policy', JSON.stringify({ autoRenew: false }), { 'x-dsh-user': 'ok' }), contextOff)
     assert.equal(contextOff.status, 200)
     assert.equal(JSON.parse(contextOff.body.toString('utf8')).contextAutoRenew, false)
-    assert.equal(JSON.parse(contextOff.body.toString('utf8')).contextTokenThreshold, 200_000)
+    assert.equal(JSON.parse(contextOff.body.toString('utf8')).contextTokenThreshold, 100_000)
     assert.equal(store.contextAutoRenew(), false)
     const contextThreshold = response()
     await handler(request('POST', '/.dsh-skydive/context-policy', JSON.stringify({ tokenThreshold: 160_000 }), { 'x-dsh-user': 'ok' }), contextThreshold)

@@ -62,8 +62,14 @@ export const DEFAULT_SKYDIVE_DISPLAY: SkydiveDisplaySettings = {
 /** Skydive keeps one foreground conversation bounded across turns by default. */
 export const DEFAULT_CONTEXT_AUTO_RENEW = true
 
-/** Start a fresh conversation before the next prompt once the live context reaches this size. */
-export const DEFAULT_CONTEXT_TOKEN_THRESHOLD = 200_000
+/**
+ * Start a fresh conversation before the next prompt once the live context reaches this size.
+ * Provider TTFT rises with context, but a blank automatic renewal loses the referent and
+ * app coordinates learned in the previous conversation. The 64k trial split one WeChat
+ * task across several cold sessions, so keep 100k until renewal carries a task handoff /
+ * app memory. Explicit stored policy always wins; cross-turn compaction remains earlier.
+ */
+export const DEFAULT_CONTEXT_TOKEN_THRESHOLD = 100_000
 export const MIN_CONTEXT_TOKEN_THRESHOLD = 16_000
 export const MAX_CONTEXT_TOKEN_THRESHOLD = 2_000_000
 

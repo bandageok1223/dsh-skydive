@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-19",
+  "kind": "real official CUA on isolated Microsoft Edge + loopback deterministic fixture",
+  "runtime": {
+    "installedPackage": "1.5.1",
+    "cuaEntry": "official functions.cua_run_code imported installed dist/computer-use/sky-pace.js",
+    "browser": "isolated msedge.exe --user-data-dir scratch/speed-edge-profile",
+    "page": "tools/speed-lab/public/index.html",
+    "screenshot": { "width": 1240, "height": 860, "coldSnapMs": 341.8, "warmSnapMsApprox": 130 },
+    "note": "These are controlled desktop measurements, not Bilibili/YouTube network measurements."
+  },
+  "pacing": {
+    "navigationSameTitleReload": {
+      "url": "http://127.0.0.1:47831/?delay=1500",
+      "ok": true,
+      "stage": "done",
+      "titleChanged": false,
+      "metrics": { "readTitleMs": 136.5, "baselineMs": 0, "actionMs": 445.8, "titleWaitMs": 131.4, "settleWaitMs": 821.4, "totalMs": 1535.1, "polls": 5 },
+      "observedImage": "IDLE gray page, new URL visible"
+    },
+    "likeWithImmediateProgressAnimationDelayedServerConfirmation": {
+      "fixtureDelayMs": 900,
+      "click": [180, 329],
+      "ok": true,
+      "dispatched": true,
+      "changed": true,
+      "stable": true,
+      "timeout": false,
+      "metrics": { "polls": 8, "actionMs": 331.0, "waitMs": 1845.8, "totalMs": 2356.1 },
+      "observedImage": "LIKE CONFIRMED, green page and liked button"
+    },
+    "openCoinDialog": {
+      "click": [472, 329],
+      "ok": true,
+      "dispatched": true,
+      "changed": true,
+      "stable": true,
+      "timeout": false,
+      "metrics": { "polls": 3, "actionMs": 497.2, "waitMs": 698.4, "totalMs": 1195.6 },
+      "observedImage": "COIN DIALOG OPEN with overlay and Confirm button"
+    },
+    "wrongCoordinateDoesNotFakeSuccess": {
+      "click": [556, 392],
+      "ok": false,
+      "dispatched": true,
+      "changed": false,
+      "stable": false,
+      "timeout": true,
+      "metrics": { "polls": 12, "actionMs": 410.0, "waitMs": 2579.4, "totalMs": 2989.5 },
+      "observedImage": "COIN DIALOG OPEN unchanged; whitespace of dialog clicked, no confirmation",
+      "note": "Timeout includes capture/decode overshoot beyond the 2400 ms budget. Caller must not replay blindly; inspect current image."
+    },
+    "confirmCoinWithObservedCoordinates": {
+      "click": [556, 539],
+      "ok": true,
+      "dispatched": true,
+      "changed": true,
+      "stable": true,
+      "timeout": false,
+      "metrics": { "polls": 4, "actionMs": 421.6, "waitMs": 844.5, "totalMs": 1266.2 },
+      "observedImage": "COIN CONFIRMED, dialog closed"
+    },
+    "successfulFlowTotalMs": 6352.9,
+    "successfulFlow": "goto reload -> like -> wait real confirmation -> open coin dialog -> confirm coin"
+  },
+  "ocrOnTheseRealScreenshots": {
+    "backend": "installed isolated RapidOCR 1.4.4 via sky-ocr.ts",
+    "uniqueScreenshots": 3,
+    "queries": 8,
+    "correctBeforeCache": 8,
+    "correctAfterCache": 8,
+    "accuracy": 1.0,
+    "beforeCache": { "totalMs": 12067, "meanMs": 1508.375, "perQueryMs": [2455, 1315, 1303, 1363, 1292, 1351, 1483, 1505] },
+    "afterCache": { "coldSpawnsMs": 4068, "hotQueriesMs": 5, "hotQueryCount": 5, "totalMs": 4073, "meanMs": 509.125, "savedMs": 7994, "reductionPercent": 66.2, "perQueryMs": [1356, 1, 1, 1, 1305, 1, 1407, 1] },
+    "queries": [
+      { "screen": "initial", "query": "Like", "result": "Like", "expected": "Like", "center": { "x": 181, "y": 327.5 } },
+      { "screen": "initial", "query": "Coin", "result": "Coin", "expected": "Coin", "center": { "x": 473, "y": 328 } },
+      { "screen": "initial", "query": "Favorite", "result": "Favorite", "expected": "Favorite", "center": { "x": 764.5, "y": 328 } },
+      { "screen": "initial", "query": "LIKE CONFIRMED", "result": null, "expected": null },
+      { "screen": "dialog", "query": "Confirm", "result": "Confirm", "expected": "Confirm", "center": { "x": 555, "y": 538 } },
+      { "screen": "dialog", "query": "COIN DIALOG OPEN", "result": "COIN DIALOG OPEN", "expected": "COIN DIALOG OPEN", "center": { "x": 195.5, "y": 230.5 } },
+      { "screen": "confirmed", "query": "COIN CONFIRMED", "result": "COIN CONFIRMED", "expected": "COIN CONFIRMED", "center": { "x": 184.5, "y": 230.5 } },
+      { "screen": "confirmed", "query": "Confirm", "result": null, "expected": null }
+    ]
+  }
+}

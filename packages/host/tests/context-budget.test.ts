@@ -19,7 +19,7 @@ describe('context budget', () => {
     assert.equal(effectiveContextThreshold(200_000, 128_000), 102_400)
     assert.equal(effectiveContextThreshold(200_000, undefined), 200_000)
     assert.equal(effectiveContextThreshold(16_000, 16_000), 12_800)
-    assert.equal(effectiveContextThreshold(0, undefined), 200_000)
+    assert.equal(effectiveContextThreshold(0, undefined), 100_000)
   })
 
   it('renews only an idle, auto-enabled, attachment-free new prompt above the limit', () => {

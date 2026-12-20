@@ -666,6 +666,126 @@ describe('ball control socket', { concurrency: 1 }, () => {
     }
   })
 
+  it('lets a fresh voice command supersede trailing narration after the last root tool has returned', async () => {
+    const harness = boot()
+    const client = await connect(harness.runtime)
+    const internals = harness.runtime as unknown as {
+      routeVoiceUtterance(text: string): { action: string; text?: string; reason?: string }
+      onInterject(text: string): Promise<void>
+      activeToolCalls: Map<string, string>
+      awaitingNextStep: boolean
+    }
+    try {
+      client.send({ type: 'prompt', text: '打开视频' })
+      await waitFor(() => harness.calls.prompt.length === 1)
+      const sessionId = harness.calls.prompt[0]?.sessionId
+      assert.ok(sessionId)
+      harness.inject(sessionId, {
+        type: 'tool/call', seq: 1,
+        data: { turn: 1, step: 0, callId: 'call-scroll', name: 'cua_run_code', arguments: '{"code":"await win.click([228,520])"}' },
+      })
+      assert.equal(internals.routeVoiceUtterance('帮我往下翻，看看评论。').action, 'queue', 'an in-flight action keeps the soft queue')
+      harness.inject(sessionId, {
+        type: 'tool/result', seq: 2,
+        data: { turn: 1, step: 0, message: { toolCallId: 'call-scroll', isError: false, content: [{ type: 'text', text: 'clicked; page loaded' }] } },
+      })
+      // The runtime mirrors official durable events on its 400 ms poll.
+      await waitFor(() => internals.awaitingNextStep)
+
+      // The desktop already changed, but the model is still waiting for or writing its
+      // closing explanation. A new imperative is the next action, not an addition to a
+      // task that still needs protecting from interruption.
+      const next = internals.routeVoiceUtterance('现在把评论区往下翻。')
+      assert.equal(next.action, 'interject')
+      assert.equal(next.reason, 'post-action-new-instruction')
+      assert.equal(next.text, '现在把评论区往下翻。')
+      await internals.onInterject(next.text ?? '')
+      await waitFor(() => harness.calls.cancel.length === 1)
+      assert.equal(harness.calls.cancel[0]?.sessionId, sessionId)
+      harness.inject(sessionId, { type: 'turn/end', seq: 3, data: { turn: 1, reason: { kind: 'cancelled' } } })
+      await waitFor(() => harness.calls.prompt.length === 2)
+      assert.equal(harness.calls.prompt[1]?.content?.[0]?.text, '现在把评论区往下翻。')
+
+      // Once a new tool call is announced, protect it again by returning to the queue.
+      harness.inject(sessionId, {
+        type: 'tool/call', seq: 4,
+        data: { turn: 2, step: 0, callId: 'call-next', name: 'cua_run_code', arguments: '{"code":"await win.scroll()"}' },
+      })
+      await waitFor(() => internals.activeToolCalls.has('tool:call-next'))
+      const duringNextAction = internals.routeVoiceUtterance('然后再回到顶部。')
+      assert.equal(duringNextAction.action, 'queue', JSON.stringify(duringNextAction))
+    } finally {
+      client.socket.destroy()
+    }
+  })
+
+  it('promotes a voice instruction queued behind an action as soon as the action returns, before self-review', async () => {
+    const harness = boot()
+    const client = await connect(harness.runtime)
+    const internals = harness.runtime as unknown as {
+      routeVoiceUtterance(text: string): { action: string; text?: string; reason?: string }
+      queueVoiceUtterance(text: string): void
+    }
+    try {
+      client.send({ type: 'prompt', text: '播放预告片' })
+      await waitFor(() => harness.calls.prompt.length === 1)
+      const sessionId = harness.calls.prompt[0]?.sessionId
+      assert.ok(sessionId)
+      harness.inject(sessionId, {
+        type: 'tool/call', seq: 1,
+        data: { turn: 1, step: 0, callId: 'call-play', name: 'cua_run_code', arguments: JSON.stringify({ code: 'await w.click([1190,470]); await w.getScreenshot();' }) },
+      })
+      await waitFor(() => (internals as unknown as { activeToolCalls: Map<string, string> }).activeToolCalls.has('tool:call-play'))
+      const spoken = internals.routeVoiceUtterance('现在打开官方主页。')
+      assert.equal(spoken.action, 'queue', JSON.stringify(spoken))
+      internals.queueVoiceUtterance(spoken.text ?? '')
+      assert.equal(harness.calls.cancel.length, 0, 'never cancel a mutating action in flight')
+
+      harness.inject(sessionId, {
+        type: 'tool/result', seq: 2,
+        data: { turn: 1, step: 0, message: { toolCallId: 'call-play', isError: false, content: [{ type: 'text', text: 'clicked; video playing' }] } },
+      })
+      await waitFor(() => harness.calls.cancel.length === 1)
+      assert.equal(harness.calls.cancel[0]?.sessionId, sessionId)
+      assert.equal(harness.calls.prompt.length, 1, 'the old turn still closes first')
+      harness.inject(sessionId, { type: 'turn/end', seq: 3, data: { turn: 1, reason: { kind: 'cancelled' } } })
+      await waitFor(() => harness.calls.prompt.length === 2)
+      assert.equal(harness.calls.prompt[1]?.content?.[0]?.text, '现在打开官方主页。')
+    } finally {
+      client.socket.destroy()
+    }
+  })
+
+  it('lets fresh speech supersede a running read-only screenshot review without waiting for its result', async () => {
+    const harness = boot()
+    const client = await connect(harness.runtime)
+    const internals = harness.runtime as unknown as {
+      routeVoiceUtterance(text: string): { action: string; text?: string; reason?: string }
+      onInterject(text: string): Promise<void>
+    }
+    try {
+      client.send({ type: 'prompt', text: '打开并播放视频' })
+      await waitFor(() => harness.calls.prompt.length === 1)
+      const sessionId = harness.calls.prompt[0]?.sessionId
+      assert.ok(sessionId)
+      harness.inject(sessionId, {
+        type: 'tool/call', seq: 1,
+        data: { turn: 1, step: 0, callId: 'call-review', name: 'cua_run_code', arguments: JSON.stringify({ code: 'try { await new Promise(r=>setTimeout(r,3500)); inspect(await w.getScreenshot()); } catch(e) { inspect(String(e)); }' }) },
+      })
+      await new Promise(resolve => setTimeout(resolve, 450))
+      const next = internals.routeVoiceUtterance('改看官方主页。')
+      assert.equal(next.action, 'interject')
+      assert.equal(next.reason, 'observation-only-superseded')
+      await internals.onInterject(next.text ?? '')
+      await waitFor(() => harness.calls.cancel.length === 1)
+      harness.inject(sessionId, { type: 'turn/end', seq: 2, data: { turn: 1, reason: { kind: 'cancelled' } } })
+      await waitFor(() => harness.calls.prompt.length === 2)
+      assert.equal(harness.calls.prompt[1]?.content?.[0]?.text, '改看官方主页。')
+    } finally {
+      client.socket.destroy()
+    }
+  })
+
   it('soft-queued continuous voice carries the circled screenshot into the combined next turn', async () => {
     const image = { attachmentId: 'att-queued-voice-lasso', mediaType: 'image/png', bytes: 3, width: 240, height: 120 }
     const seeds: { sessionId: string; seed: { image: { attachmentId: string } } }[] = []
@@ -1543,8 +1663,8 @@ describe('ball control socket', { concurrency: 1 }, () => {
       assert.equal(beforeStatus.contextTokens, 1000, 'durable usage pressure = input + cacheRead')
       assert.equal(beforeStatus.contextWindow, 1_000_000)
       assert.equal(beforeStatus.contextSource, 'session-usage')
-      assert.equal(beforeStatus.contextThreshold, 200_000)
-      assert.equal(beforeStatus.effectiveContextThreshold, 200_000)
+      assert.equal(beforeStatus.contextThreshold, 100_000)
+      assert.equal(beforeStatus.effectiveContextThreshold, 100_000)
       assert.equal(beforeStatus.autoRenew, true)
 
       const selectionsBefore = harness.calls.selectModel.length
@@ -1650,7 +1770,7 @@ describe('ball control socket', { concurrency: 1 }, () => {
       await waitFor(() => harness.calls.prompt.length === 2)
       const nextSession = harness.calls.prompt[1]?.sessionId
       assert.ok(nextSession)
-      assert.notEqual(nextSession, sessionId, 'above 200k with idle session -> fresh conversation')
+      assert.notEqual(nextSession, sessionId, 'above 100k default with idle session -> fresh conversation')
       assert.equal(harness.calls.create.length, 2)
       assert.equal(harness.calls.create[1]?.agentPreset, 'computer-use')
       assert.equal(harness.calls.prompt[1]?.content?.[0]?.text, '继续查')
@@ -1678,7 +1798,7 @@ describe('ball control socket', { concurrency: 1 }, () => {
         assert.ok(sessionId)
         harness.inject(sessionId, { type: 'turn/end', seq: 1, data: { turn: 1 } })
         await waitFor(() => client.messages.some((message) => message.type === 'turn' && message.running === false))
-        const pressure = mode === 'below' ? 100_000 : 250_000
+        const pressure = mode === 'below' ? 80_000 : 280_000
         harness.setEvents(sessionId, [
           { type: 'model/selection', seq: 1, data: { provider: 'deepseek-official', model: 'deepseek-v4', reasoningEffort: 'low' } },
           { type: 'request/context', seq: 2, data: { contextWindow: 1_000_000 } },

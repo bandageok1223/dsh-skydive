@@ -124,7 +124,7 @@ window.__ModuleLoader__.load({
       contextToggle: '启用长会话自动续新',
       contextThresholdLabel: '续新阈值（tokens）',
       contextThresholdSave: '应用',
-      contextThresholdHint: '默认 200000 tokens，范围 16000–2000000。运行中、带附件或等待审批时不会轮换。',
+      contextThresholdHint: '默认 100000 tokens，范围 16000–2000000。运行中、带附件或等待审批时不会轮换。',
       contextThresholdInvalid: '请输入 16000–2000000 之间的整数 tokens。',
 
       // Agent
@@ -320,7 +320,7 @@ window.__ModuleLoader__.load({
       contextToggle: 'Enable long-session refresh',
       contextThresholdLabel: 'Refresh threshold (tokens)',
       contextThresholdSave: 'Apply',
-      contextThresholdHint: 'Default 200000 tokens, range 16000–2000000. Running turns, attachments, and pending approvals are never rotated.',
+      contextThresholdHint: 'Default 100000 tokens, range 16000–2000000. Running turns, attachments, and pending approvals are never rotated.',
       contextThresholdInvalid: 'Enter a whole number of tokens from 16000 to 2000000.',
 
       // Agent
@@ -999,9 +999,9 @@ window.__ModuleLoader__.load({
     /** Long-session context policy: bounds shared with the host's context-policy route. */
     const CONTEXT_THRESHOLD_MIN = 16000
     const CONTEXT_THRESHOLD_MAX = 2000000
-    const CONTEXT_THRESHOLD_DEFAULT = 200000
+    const CONTEXT_THRESHOLD_DEFAULT = 100000
 
-    /** Snapshot policy with defaults for older hosts: refresh on, 200000 tokens. */
+    /** Snapshot policy with defaults for older hosts: refresh on, 100000 tokens. */
     function contextPolicyFrom(snap) {
       const raw = snap && typeof snap === 'object' ? snap : {}
       const autoRenew = typeof raw.contextAutoRenew === 'boolean' ? raw.contextAutoRenew : true

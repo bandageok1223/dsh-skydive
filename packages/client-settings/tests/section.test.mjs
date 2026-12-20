@@ -82,7 +82,7 @@ function loadSection(hooks = {}) {
     indicatorSize: 48,
     annotationDurationMs: 5000,
     contextAutoRenew: true,
-    contextTokenThreshold: 200000,
+    contextTokenThreshold: 100000,
     agentStatus: {
       sessionId: 'session-current',
       provider: 'qwen-token-plan-cn',
@@ -91,8 +91,8 @@ function loadSection(hooks = {}) {
       contextTokens: 123000,
       contextWindow: 1000000,
       contextSource: 'reported',
-      contextThreshold: 200000,
-      effectiveContextThreshold: 200000,
+      contextThreshold: 100000,
+      effectiveContextThreshold: 100000,
       autoRenew: true,
     },
     tcc: { applicable: true, appName: 'DeepSeek Harness', screen: 'missing', accessibility: 'granted' },
@@ -421,8 +421,8 @@ describe('Skydive settings section', () => {
       'Voice models', 'Speech recognition (ASR)', 'Speech synthesis (TTS)',
       'Indicator size', 'Skydive Agent', 'Background Agent', 'Agent workspace',
       'Long-session refresh', 'Refresh threshold (tokens)',
-      'Default 200000 tokens, range 16000–2000000.',
-      'Current session: qwen-token-plan-cn / deepseek-v4.1-flash-1214 · reasoning low · context ~123k / 1M tokens · auto-renew @ 200k',
+      'Default 100000 tokens, range 16000–2000000.',
+      'Current session: qwen-token-plan-cn / deepseek-v4.1-flash-1214 · reasoning low · context ~123k / 1M tokens · auto-renew @ 100k',
       'Model and reasoning effort are still changed in the existing selectors',
       'Mac permissions', 'Access permission chip', 'Privacy',
     ]) {
@@ -431,7 +431,7 @@ describe('Skydive settings section', () => {
     const englishContext = cardByTitle(view, 'Long-session refresh')
     assert.ok(englishContext)
     assert.equal(find(englishContext, (node) => node.props?.['aria-label'] === 'Enable long-session refresh')[0].props['aria-checked'], 'true')
-    assert.equal(find(englishContext, (node) => node.props?.['aria-label'] === 'Refresh threshold (tokens)')[0].props.value, '200000')
+    assert.equal(find(englishContext, (node) => node.props?.['aria-label'] === 'Refresh threshold (tokens)')[0].props.value, '100000')
     // Every key exists in both locales.
     const client = readFileSync(join(here, '../client.js'), 'utf8')
     const zhText = client.slice(client.indexOf('    const zh = {') + '    const zh = '.length, client.indexOf('    const en = {'))
@@ -994,14 +994,14 @@ describe('Skydive settings section', () => {
     const input = find(contextCard, (node) => node.type === 'input' && node.props?.id === 'dsh-skydive-context-threshold')[0]
     assert.ok(input)
     assert.equal(input.props.type, 'number')
-    assert.equal(input.props.value, '200000')
+    assert.equal(input.props.value, '100000')
     assert.equal(input.props.min, 16000)
     assert.equal(input.props.max, 2000000)
     assert.equal(input.props.step, 1)
     assert.equal(input.props.disabled, false)
     const apply = find(contextCard, (node) => node.type === 'button' && hasExactClass(node, 'dsh-skydive-set-context-apply'))[0]
     assert.equal(apply.props.disabled, true, 'nothing to apply before an edit')
-    assert.equal(said(contextCard).includes('默认 200000 tokens，范围 16000–2000000。运行中、带附件或等待审批时不会轮换。'), true)
+    assert.equal(said(contextCard).includes('默认 100000 tokens，范围 16000–2000000。运行中、带附件或等待审批时不会轮换。'), true)
     // The card sits in Screen & Control after the indicator/guidance card; the old border
     // switch stays gone (official CUA preferences own it).
     const screenCards = find(screen, (node) => node.type === 'section' && hasExactClass(node, 'dsh-skydive-set-card'))
@@ -1012,7 +1012,7 @@ describe('Skydive settings section', () => {
     assert.ok(status)
     assert.equal(status.props.role, 'status')
     assert.equal(find(status, (node) => node.props?.className === 'dsh-skydive-set-agent-status-line')[0].children[0],
-      '当前会话：qwen-token-plan-cn / deepseek-v4.1-flash-1214 · 思考 low · 上下文约 12.3 万 / 100 万 tokens · 自动续新 @ 20 万')
+      '当前会话：qwen-token-plan-cn / deepseek-v4.1-flash-1214 · 思考 low · 上下文约 12.3 万 / 100 万 tokens · 自动续新 @ 10 万')
     assert.equal(said(agent).includes('模型与思考强度仍在原有下拉里修改；继承的默认思考强度已降为 low，若要更快可选择更轻的模型或更低的思考强度。'), true)
   })
 
@@ -1040,7 +1040,7 @@ describe('Skydive settings section', () => {
     assert.equal(toggleOf(view).props['aria-checked'], 'false')
     assert.equal(said(card).includes('已关闭'), true)
     assert.equal(inputOf(view).props.disabled, true, 'threshold stops accepting edits while auto-renew is off')
-    assert.equal(inputOf(view).props.value, '200000', 'the stored threshold is still shown while disabled, not the unsaved draft')
+    assert.equal(inputOf(view).props.value, '100000', 'the stored threshold is still shown while disabled, not the unsaved draft')
     assert.equal(applyOf(view).props.disabled, true)
 
     toggleOf(view).props.onClick()
@@ -1052,7 +1052,7 @@ describe('Skydive settings section', () => {
     view = page.render()
     assert.equal(toggleOf(view).props['aria-checked'], 'true')
     assert.equal(inputOf(view).props.disabled, false)
-    assert.equal(inputOf(view).props.value, '200000')
+    assert.equal(inputOf(view).props.value, '100000')
     assert.equal(applyOf(view).props.disabled, true)
   })
 
@@ -1120,7 +1120,7 @@ describe('Skydive settings section', () => {
     assert.equal(page.snapshot.contextTokenThreshold, 250000)
   })
 
-  it('defaults long-session refresh on at 200000 tokens and hides the agent status for an older snapshot', async () => {
+  it('defaults long-session refresh on at 100000 tokens and hides the agent status for an older snapshot', async () => {
     const page = loadSection()
     delete page.snapshot.contextAutoRenew
     delete page.snapshot.contextTokenThreshold
@@ -1132,7 +1132,7 @@ describe('Skydive settings section', () => {
     assert.ok(card)
     assert.equal(find(card, (node) => node.props?.['aria-label'] === '启用长会话自动续新')[0].props['aria-checked'], 'true')
     let input = find(card, (node) => node.props?.id === 'dsh-skydive-context-threshold')[0]
-    assert.equal(input.props.value, '200000')
+    assert.equal(input.props.value, '100000')
     assert.equal(input.props.disabled, false)
     assert.equal(find(view, (node) => hasExactClass(node, 'dsh-skydive-set-agent-status')).length, 0, 'no agentStatus row without agentStatus')
     assert.equal(said(view).includes('undefined'), false)
@@ -1149,25 +1149,25 @@ describe('Skydive settings section', () => {
     card = cardByTitle(view, '长会话自动续新')
     assert.equal(find(card, (node) => node.props?.['aria-label'] === '启用长会话自动续新')[0].props['aria-checked'], 'true')
     input = find(card, (node) => node.props?.id === 'dsh-skydive-context-threshold')[0]
-    assert.equal(input.props.value, '200000')
+    assert.equal(input.props.value, '100000')
     assert.equal(find(view, (node) => hasExactClass(node, 'dsh-skydive-set-agent-status')).length, 0)
   })
 
   it('renders only the available read-only agentStatus fields and hides an empty status', async () => {
     const cases = [
       [{ provider: '', model: 'local-model', reasoningEffort: '', contextTokens: 8500, autoRenew: false, effectiveContextThreshold: 51200 }, '当前会话：local-model · 上下文约 8500 tokens · 自动续新已关闭'],
-      [{ provider: 'p', model: 'm', reasoningEffort: 'high', contextTokens: 123000, autoRenew: true }, '当前会话：p / m · 思考 high · 上下文约 12.3 万 tokens · 自动续新 @ 20 万'],
+      [{ provider: 'p', model: 'm', reasoningEffort: 'high', contextTokens: 123000, autoRenew: true }, '当前会话：p / m · 思考 high · 上下文约 12.3 万 tokens · 自动续新 @ 10 万'],
       // effectiveContextThreshold (min of configured threshold and 80% of the window) wins over contextThreshold.
-      [{ contextTokens: 90000, contextWindow: 128000, autoRenew: true, contextThreshold: 200000, effectiveContextThreshold: 102400 }, '上下文约 9 万 / 12.8 万 tokens · 自动续新 @ 10.2 万'],
+      [{ contextTokens: 90000, contextWindow: 128000, autoRenew: true, contextThreshold: 100000, effectiveContextThreshold: 102400 }, '上下文约 9 万 / 12.8 万 tokens · 自动续新 @ 10.2 万'],
       // A missing or invalid effective threshold falls back to contextThreshold, then to the snapshot threshold.
       [{ provider: 'p', model: 'm', reasoningEffort: 'high', contextTokens: 123000, autoRenew: true, contextThreshold: 180000, effectiveContextThreshold: null }, '当前会话：p / m · 思考 high · 上下文约 12.3 万 tokens · 自动续新 @ 18 万'],
       [{ provider: 'p', model: 'm', reasoningEffort: 'high', contextTokens: 123000, autoRenew: true, contextThreshold: 180000, effectiveContextThreshold: 0 }, '当前会话：p / m · 思考 high · 上下文约 12.3 万 tokens · 自动续新 @ 18 万'],
       [{ provider: 'only-provider' }, '当前会话：only-provider'],
       // No session information: the status row stays hidden even if policy fields or a window size are present.
-      [{ contextWindow: 128000, autoRenew: true, contextThreshold: 200000 }, null],
-      [{ autoRenew: true, contextThreshold: 200000 }, null],
+      [{ contextWindow: 128000, autoRenew: true, contextThreshold: 100000 }, null],
+      [{ autoRenew: true, contextThreshold: 100000 }, null],
       [{ autoRenew: false }, null],
-      [{ sessionId: null, provider: null, model: null, reasoningEffort: null, contextTokens: null, contextWindow: null, contextSource: 'none', contextThreshold: 200000, effectiveContextThreshold: null, autoRenew: true }, null],
+      [{ sessionId: null, provider: null, model: null, reasoningEffort: null, contextTokens: null, contextWindow: null, contextSource: 'none', contextThreshold: 100000, effectiveContextThreshold: null, autoRenew: true }, null],
       [{}, null],
       [null, null],
     ]
@@ -1202,7 +1202,7 @@ describe('Skydive settings section', () => {
       contextTokens: 50000,
       contextWindow: 128000,
       contextSource: 'tokenMeter',
-      contextThreshold: 200000,
+      contextThreshold: 100000,
       effectiveContextThreshold: 102400,
       autoRenew: true,
     }
@@ -1216,7 +1216,7 @@ describe('Skydive settings section', () => {
     page.snapshot.agentStatus = {
       sessionId: null, provider: null, model: null, reasoningEffort: null,
       contextTokens: null, contextWindow: null, contextSource: 'none',
-      contextThreshold: 200000, effectiveContextThreshold: null, autoRenew: true,
+      contextThreshold: 100000, effectiveContextThreshold: null, autoRenew: true,
     }
     page.reset()
     view = page.render()

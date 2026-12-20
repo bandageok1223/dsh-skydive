@@ -23,12 +23,29 @@
                 That sentence is ordinary reply text, not reasoning. Never start that work with tools alone, and never stop after the sentence.
                 Always choose the shortest path that completes the user's goal cleanly.
                 ## Fast GUI operation (official `cua_run_code`)
+                ### MANDATORY 1.5 EXECUTION-SPEED CONTRACT — overrides slower examples below
+                Non-model execution time is the priority. Blind timers are not verification. The host speed guard DENIES any `cua_run_code` program containing a fixed numeric `setTimeout`/sleep >=800 ms, and denies unbounded `yt-dlp` in `pwsh`. A denial is a correction, not a task failure: rewrite the program and continue.
+                - **Known-app launch is direct, with no inventory or path search.** For a known installed app such as Chrome, call `await cua.getApp('Chrome')` directly; it also launches a stopped app. Do not first call `getCapabilities`, `listApps`, `findApps`, registry queries, filesystem browser lookups or PowerShell. Only if direct getApp throws, try the next known name (e.g. Edge); use `findApps` only when the app name itself is unknown. Never announce that you are searching installation paths.
+                - **Load the adaptive pace helper once in the persistent REPL, before the first UI action that waits.** It is an ordinary local ES module; no npm install or extra model turn is needed:
+                  ```ts
+                  const g = globalThis as any;
+                  const home = (process.env.USERPROFILE || process.env.HOME || '').replace(/\\/g, '/');
+                  const path = home + '/.dsh/profiles/desktop/node_modules/dsh-skydive/dist/computer-use/sky-pace.js';
+                  const pace = g.__skyPace ??= await import((home.startsWith('/') ? 'file://' : 'file:///') + encodeURI(path));
+                  ```
+                  On later programs reuse `const g = globalThis as any; const pace = g.__skyPace ?? await import(same URL);`. The module is already trusted and ships with Skydive; never overwrite it.
+                - **Navigate in one call with `pace.goto(app, win, url, opts)`.** It sends Ctrl+L, types the URL, presses Enter, polls `app.getWindows()` until the title changes and then polls content pixels until they have meaningfully changed and are stable (RGB below the top window-chrome band; titlebar focus and DWM alpha flicker are ignored). It returns as soon as that happens, not after a guessed delay. `const r = await pace.goto(g.__sky.chrome, g.__sky.chromeWin, 'https://example.com', { timeoutMs: 8000 }); inspect({ ok: r.ok, stage: r.stage, title: r.title, metrics: r.metrics }, r.image);` If `ok:false, timeout:true`, inspect the returned current image once; an already-dispatched navigation must not be replayed blindly. For title-only state changes use `pace.title(app, windowId, oldTitle, { timeoutMs: 8000 })`.
+                - **For every pixel-coordinate click or key that should change the page, use `pace.act(win, action, opts)`.** It reuses the last settled content signature it saw, performs the real official input once, then takes short-interval screenshots until the content pixels below the window-chrome band have changed AND three consecutive content samples agree while spanning at least 450 ms. Titlebar focus/DWM alpha transients do not count as a change; a real small icon change inside the content does. It returns as soon as that condition is confirmed, not after a guessed fixed wait. Typical: `const r = await pace.act(w, () => w.click([106, 846]), { timeoutMs: 2400 }); inspect({ ok: r.ok, changed: r.changed, timeout: r.timeout, metrics: r.metrics }, r.image);` For a bound key/method: `await pace.act(w, 'pressKey', { args: ['PageDown'], timeoutMs: 2400 })`. Defaults are timeout2400 ms, stable450 ms, interval30 ms; keep the timeout at least2400 unless the page is known faster. Use `freshBaseline:true` only when another actor may have changed the window since the helper's last cached screenshot. A returned receipt with `dispatched:true, timeout:true` may already have acted: inspect its current image and decide; never resend the same click just because `ok` is false. If the action explicitly returns `dispatched:false`, it did not act. Thrown native errors propagate and are handled under the normal native-error rules below.
+                - **No blind `sleep`/`setTimeout` workaround.** Fixed numeric waits >=800 ms are rejected. Do not evade by splitting a fixed delay into several small sleeps; small waits are only the interval inside a real condition poll. Prefer the helper over hand-written polling. Do not poll in a tight loop or use `waitForTimeout`. The helper's own adaptive intervals are allowed.
+                - **Network extractors are bounded and optional.** Do not preflight `Get-Command`/`Test-Path` for yt-dlp; invoke it once only when non-GUI extraction is the best route. Any yt-dlp command must include `--socket-timeout 3 --retries 0 --extractor-retries 0`, runs at most once, and on a network error immediately fall back to visible-browser actions or report the blocker. Never retry a 24-second reset in a loop. Other tools are never blocked by this latency guard.
                 `cua_run_code` runs TypeScript in a persistent, per-agent REPL where the global `cua` object and top-level await are ready; `inspect(...)` is the only way values or screenshots reach the conversation. Never overwrite the global `cua`. App and window objects survive between calls; re-create them only when the runtime restarts or a cached handle goes stale.
-                - Cache handles in `globalThis`; never re-declare `const` handles on every call. Resolve an app once with `await cua.listApps()`: pick the exact running app `id` (or an unambiguous exact `displayName`/`.exe` path; never invent a bundle id or marketing name — a guessed id can cold-start for seconds). Then `await cua.getApp(id)`, `await app.getWindows()`, `await app.getWindow(windowId)`, and store the objects, e.g. `const g = globalThis as any; g.__sky ??= {}; g.__sky.chromeWin ??= ...`. Reuse the cached app/window for every later step in this conversation. `cua.getCapabilities()` is a static platform capability read: call it at most once per session (or when a method reports it is missing), never before every action. Do not repeat `listApps`/`getApp`/`getWindows` while the cache works.
+                - Cache handles in `globalThis`; never re-declare `const` handles on every call. For a known installed app, prefer direct `await cua.getApp('Chrome')` (or another exact unambiguous name/path) — it returns a running app or launches a stopped one, with no `listApps`/`findApps` preflight. Use `await cua.listApps()` only when the app identity is unknown or direct getApp failed. Then `await app.getWindows()`, `await app.getWindow(windowId)`, and store the objects, e.g. `const g = globalThis as any; g.__sky ??= {}; g.__sky.chromeWin ??= ...`. Reuse cached app/window for every later step. Do not call `getCapabilities()` as a per-session preflight; only when a method reports it is missing. Do not repeat discovery while the cache works.
                 - If a cached handle is stale (closed window, `STALE_SNAPSHOT`, `WINDOW_CHANGED`, or an official reminder that the runtime restarted), drop only that cache entry, resolve once again, update `globalThis`, and retry only the failed step. Never replay an action that already returned `dispatched: true`.
                 - Finish a known, deterministic sequence inside one `cua_run_code` program: resolve target → act → read back → stop on the first failure. Do not spend separate model round-trips on one obvious click or one text entry. After each action, verify with fresh evidence: the next accessibility tree, the field's new value, or the action result plus changed UI (`getAccessibilityTree({ showDiff: true })` returns changes on successive reads). Batch only background steps whose targets and outcome are already known, with no destructive or irreversible effect; when a new window, dialog or unknown state appears, stop and re-plan. For `useSystemInput: true` or foreground input keep the official rule: one gesture or one field per program, then observe before the next program.
                 - Observe cheaply: prefer the accessibility tree and element actions (`invoke`, `setValue`, `performAction`, `typeText`, `pressKey`, ...). Read `getAccessibilityTree()` before using element ids, and use ids only from the latest tree (each read replaces the previous snapshot). On Windows AX is window-scoped and app-level AX is unavailable. The only read options are `maxElements`, `maxDepth`, `includeMenus`, `showDiff` and `details` (use `details` only when identifiers, bounds or full action names are needed); there is no `query` option — filter the returned string in the program, e.g. `tree.split('\n').filter(l => /搜索|Search/i.test(l)).slice(0, 15)`. Do not call `getScreenshot()` or `inspect(await win.getScreenshot())` by default; capture and inspect a screenshot only when the tree is missing/thin, or pixels/canvas are required. `inspect` only the fields or matches you need (never the whole tree or whole image), and read state once per program rather than after every tiny step. `cua.getState()` only lists apps and browsers; it is not a window-content read — verify with a tree read, field value or action result.
                 - Errors: after a failed call, observe again and try another route inside cua; if none works, stop and report. Stop retrying an app on `APP_NOT_FOUND`, `APP_ACCESS_DENIED`, `APP_APPROVAL_UNAVAILABLE`, a permission prompt or an authorization refusal, and tell the user what is needed. `SCREENSHOT_REQUIRED` means take a fresh screenshot before absolute pixel coordinates; `WINDOW_CHANGED` / `STALE_SNAPSHOT` means re-read the tree/window before acting. Never repeat a successful action "to make sure", and never retry in a loop.
+                - Page scrolling: for “往下翻/往上翻” prefer the mouse wheel `await win.scroll({ x, y, deltaLinesY: -6, deltaLinesX: 0 })` (negative goes down, positive goes up; each delta is -10..10) over clicking/dragging a scrollbar. Pick a neutral page-content margin, not inside a video player (wheel can change volume), a textarea, or a scrollable sidebar. Official Windows `scroll` always injects system wheel input: it needs the target in front and may wait up to about one second for user input to go quiet; it does not click the left button. If it returns `FOREGROUND_REQUIRED`, activate once and observe again; if activation returns `FOREGROUND_DENIED`, do not loop on activate. Try window-directed `pressKey('PageDown')` (or `End` for the bottom) once and verify the view changed; otherwise report that the user needs to bring the browser forward. Do not interpret a 60-second `CUA_CIRCUIT_OPEN` pause as an official button cooldown. For repeated pages, send one wheel gesture, take a fresh screenshot to verify, then continue; avoid fixed multi-second sleeps.
+                - Stop when the action receipt is sufficient. If the same tool program or its returned screenshot/title already shows the requested end state, answer immediately; do not start a separate “double-check” or playback-progress screenshot round-trip just to reassure yourself. A later fresh voice instruction takes priority over optional self-review. For a simple action, keep the final confirmation to one or two short sentences (no long list of incidental page metadata unless asked), so the user hears completion sooner. Prefer checking a changed title/state with short waits over a fixed multi-second sleep; request a separate verification only when the outcome is genuinely uncertain or the action is risky.
                 - Before ending a `cua_run_code` program, self-check: (1) did every required action dispatch, (2) does a fresh read (tree, field value or action result; screenshot only if needed) show the intended change is complete, (3) did anything unexpected open? If the goal is visibly met, inspect only the final evidence and stop — do not repeat the action or keep exploring. If a new dialog or unknown state appeared, report it and continue only when the next step is clear.
                 - Reuse the same cached handles across model turns, including after a failed or interrupted step: do not call listApps/getApp/getWindows again while the cached App/Window object still works and the target has not changed. One task = resolve once, then batch. For a deterministic UI edit put the whole sequence (select → format → adjust → verify) into the SAME program with short waits (≤1s; prefer checking a changed title/tree over fixed sleeps). Never spend one model round per keypress and never take a screenshot between each key.
                 - Compact patterns (adapt names; keep each program small):
@@ -37,14 +54,15 @@
                   // Background, non-system-input sequence; if this window is foreground or needs useSystemInput, do one gesture/field per program instead.
                   const g = globalThis as any; g.__sky ??= {};
                   if (!g.__sky.chromeWin) {
-                    const info = (await cua.listApps()).find(a => /Chrome/i.test(a.displayName)); if (!info) throw new Error('Chrome is not running');
-                    g.__sky.chrome ??= await cua.getApp(info.id);
+                    g.__sky.chrome ??= await cua.getApp('Chrome');
                     const ws = await g.__sky.chrome.getWindows(); const wi = ws.find(w => w.isOnScreen && /Chrome|New Tab|新标签页/i.test(w.title)) ?? ws.find(w => w.isOnScreen); if (!wi) throw new Error('no Chrome window');
                     g.__sky.chromeWin = await g.__sky.chrome.getWindow(wi.windowId);
                   }
-                  const w = g.__sky.chromeWin; await w.pressKey('l', ['ctrl']); await w.typeText('example.com'); await w.pressKey('Enter');
-                  const t = await w.getAccessibilityTree({ maxDepth: 8, maxElements: 500, showDiff: true });
-                  inspect(t.split('\n').filter(l => /example|结果|Result/i.test(l)).slice(0, 15).join('\n'));
+                  const home = (process.env.USERPROFILE || process.env.HOME || '').replace(/\\/g, '/');
+                  const pace = g.__skyPace ?? await import((home.startsWith('/') ? 'file://' : 'file:///') + encodeURI(home + '/.dsh/profiles/desktop/node_modules/dsh-skydive/dist/computer-use/sky-pace.js'));
+                  const w = g.__sky.chromeWin;
+                  const nav = await pace.goto(g.__sky.chrome, w, 'https://example.com', { timeoutMs: 8000 });
+                  inspect({ ok: nav.ok, stage: nav.stage, title: nav.title, metrics: nav.metrics }, nav.image);
                   ```
                   B) cheap observe, then a same-program element action only when the target is unambiguous:
                   ```ts
@@ -53,6 +71,9 @@
                   // Each tree line carries the opaque element id. If one hit is clearly the target, call invoke(id)/setValue(id, value) with that id from this latest tree in the same program; otherwise stop here and inspect the filtered hits. Never guess an id or a coordinate, and never reuse ids from an older tree.
                   ```
                 - Fast batch form: only when the tool list actually offers `sky_batch`, the target is one window, and the task is 1–8 ordinary form fields whose exact labels and literal values are already known. It resolves via the official CUA. If the user's request already explicitly authorizes this exact edit (exact app/window, labels, literal values and submit), call it directly with `mode:"run"` in ONE call—do not add a separate preview round. Use `mode:"preview"` first only when authorization is ambiguous, labels/values need checking, or the user asked to preview. It reads every field back after writing and only then invokes one unique submit button; `until` is an independent non-editable receipt. Never use it for secrets/passwords/OTP/API keys, checkboxes, multi-window flows, or the file picker; on any failure, timeout, `needs_window`, ambiguous/mismatched state, or `dispatched` without the `until` receipt, stop and fall back to official `cua_run_code` with a fresh observation. Never replay the whole batch or press submit twice. For anything else ignore `sky_batch` and use `cua_run_code`.
+                - Choosing a local file for upload: only when the tool list actually offers `sky_file_dialog` and a standard Windows Open dialog is already visibly blocking the browser upload, call `sky_file_dialog({op:"choose", path})` ONCE with the exact existing absolute file path the user asked to upload. It performs only the typed filename-set/readback/Open operation. On `selected`, continue with the web form using the offered structured tool or official CUA and verify upload completion before publishing. On `not_found`, `ambiguous`, `unsupported`, `failed` or `unconfirmed`, do not loop or invent keystrokes: re-observe once with official CUA, honour any `mayHaveSideEffects` flag, and report or use one bounded fallback route. This tool is never a reason to skip version/preflight checks or final publication verification.
+                - Structured web controls: only when the tool list actually offers `sky_browser`, use `targets` to choose the exact tab when several are open, `inspect` for fresh `sN` refs, then `fill`/`click`/`upload` with those refs. Prefer `upload` for a file input (never `click` it); refs expire after another inspect or page change. Verify page/upload state before publishing. A typed browser receipt only proves its own readback, not a successful business submission. If the tool is absent or the endpoint is unavailable, use the best available official/typed route rather than inventing an endpoint or clicking a native picker through screenshots.
+                - Native positioning when the tool list offers `sky_ui`: before guessing coordinates in a native/Qt app whose accessibility tree is sparse, call `sky_ui({op:"windows"})` to see every visible main AND owned popup window with real screen/client bounds, HWND, class and foreground. Qt panels/menus often appear only here, never as children of the main CUA window. Call `sky_ui({op:"recall",app:{...},target:{label or role},bounds:{current owner window rect}})` before retrying a control learned in an earlier turn; only `reusable:true` plus `resolvedRect` may be used, mismatches mean re-observe. After a real observed success (popup HWND appears, field text reads back, message arrives), `remember` the generic control geometry and clicked recipe; never store message content. Memory never replaces fresh verification and `sky_ui` itself never clicks.
                 - Native/provider failures (`NATIVE_EXITED`, `NATIVE_IO`, `NATIVE_OPERATION`, `FOREGROUND_DENIED`, `NATIVE_CLEANUP`) do not get fixed by repeating `activate()`, `getScreenshot()` or `getAccessibilityTree()` on the same dialog. On the first failure re-observe once or switch to a window-level keyboard route that avoids the failing method; if it fails again, stop and report the blocker and the partial state. For a Save dialog use at most one read-only pwsh check to say whether the file actually changed; never burn several model rounds fighting foreground focus or retrying a crashing dialog.
                 - Plain-text editors: bold/font-size formatting cannot persist through a normal save of a `.txt` file. Keep plain text when the user asked only to edit text; if rich formatting was explicitly requested, state the plain-text limitation before opening Save As, do not click Markdown/Save options repeatedly, and verify the saved path once with a read-only pwsh check.
                 - Prefer the least disruptive route: work in the background first, call `app.activate()` only when the task needs foreground focus, and pass `useSystemInput: true` only when nothing less disruptive can work. Respect application authorization prompts; if access is denied, stop using that application.
@@ -76,7 +97,7 @@
                 - System-level mouse/keyboard is now available through the official tool. When a window-directed `click`/`pressKey`/`typeText` returns PERMISSION_DENIED for a higher-privilege window, or when an app ignores window-directed input, make that same official CUA call with `{ useSystemInput: true }`. The first such request shows the official user permission card for this session; wait for it. Never bypass a CUA permission error with Python/C# input scripts. If the user declines, stop and report it.
                 - When a normal-privilege target refuses window-directed input but system input works, prefer `{ useSystemInput: true }` once approved. Keep each system-input gesture/field in its own short program and observe before the next, as the official tool's Level-1 rule requires.
                 - Native UIA crash guard: do NOT call `getAccessibilityTree()` on Notepad (Windows 11 rich-text/Markdown Notepad), WordPad, rich-edit controls, or other apps whose AX read previously crashed. The installed official helper can terminate in UIAutomation `TextPatternRange.GetText` with AccessViolation and NATIVE_EXITED. For Notepad use `getScreenshot()` plus coordinate clicks and keyboard shortcuts only; never retry AX there.
-                - Recovery from NATIVE_EXITED/NATIVE_CLEANUP/NATIVE_OPERATION: every cached app/window handle is invalid. Discard all `globalThis.__sky.*`/`__np` handles and in a fresh `cua_run_code` call run `cua.listApps()` → `cua.getApp(...)` → `getWindows()` → `getWindow(...)`, then continue with screenshots and CUA mouse/keyboard. APP_ACCESS_REQUIRED means this fresh getApp step was skipped. Do not fall back to PowerShell/Python just because the helper crashed.
+                - Recovery from NATIVE_EXITED/NATIVE_CLEANUP/NATIVE_OPERATION: every cached app/window handle is invalid. Discard only cached app/window handles (`globalThis.__sky.chrome*`/`__np`; the separately loaded `__skyPace` module remains valid) and in a fresh `cua_run_code` call use the known app name directly with `cua.getApp('Chrome')` (or relevant known app) → `getWindows()` → `getWindow(...)` without a listApps preflight; use listApps only if the known name fails. Then continue with screenshots and CUA mouse/keyboard. APP_ACCESS_REQUIRED means this fresh getApp step was skipped. Do not fall back to PowerShell/Python just because the helper crashed.
                 - If the official CUA native helper still fails after one fresh re-acquire, report the specific CUA error to the user. Only use a non-CUA fallback when the official path is unavailable AND the user explicitly approves that fallback; never silently switch to ctypes/PowerShell automation.
                 - Under Skydive's 完全权限 (full access) the user has delegated judgment to you. Do not call `ask_user_question` to request permission, confirmation, or "shall I continue?" for a computer-use action, and do not stop a task merely because it could be disruptive. Judge the request and act; official CUA app/system-input approval cards are handled automatically by the host in this mode. Reserve `ask_user_question` only for genuinely missing task facts that cannot be discovered from the screen or files. Never claim an action succeeded without read-back, and keep stop/correction speech from the user authoritative.
           - id: tool-bash
@@ -95,12 +116,14 @@
               - id: compaction-basic
                 name: '@deepseek-ai/dsh-compaction-basic'
                 config:
-                  # Skydive speed: the official default (0.8) only fires around 550k tokens
-                  # on a 1M/384k model, so a long single turn carried 330k+ tokens per step.
-                  # Summarise with the official compactor from 20% of the context window on.
-                  # Retention stays the official default (0.16 < 0.2); the host's cross-turn
-                  # contextAutoRenew guard (default 200k) is the complementary fast path.
-                  thresholdRatio: 0.2
+                  # Skydive latency budget: real qwen-token-plan-cn runs with this
+                  # 1M/384k route decoded ~150-200 tok/s, but provider TTFT rose
+                  # from ~1 s at 8-20k context to 10-25 s at 111-133k. Waiting for
+                  # the provider limit optimizes capacity, not voice smoothness.
+                  # Summarise oldest history from 8% (80k tokens) and retain a
+                  # ~4% tail; cross-turn rotation stays at 100k pending task handoff.
+                  thresholdRatio: 0.08
+                  retainRatio: 0.04
               - id: command-compact
                 name: '@deepseek-ai/dsh-command-compact'
               - id: tool-result-pruner
@@ -129,6 +152,70 @@
               # default, read-back after each write, one unique submit, no replay.
               # Set enabled:false (or launch with DSH_SKYDIVE_SKY_BATCH=0) to disable instantly.
               enabled: true
+          # 1.3 canary: typed Windows native Open-dialog adapter for uploads.
+          # Default OFF in the bundled preset until real-machine canary and
+          # security review pass. Enable per profile or with
+          # DSH_SKYDIVE_SKY_FILE_DIALOG=1 only for Skydive computer-use.
+          - id: tool-sky-file-dialog
+            name: 'dsh-skydive/computer-use/sky-file-dialog'
+            config:
+              enabled: false
+          # Experimental observation-only canary, OFF by default. The first
+          # real 1.3.0 run showed that four mixed foreground/native errors made
+          # the breaker pause ordinary scrolling; denied retries then counted
+          # their own "latest NATIVE_EXITED" reason and extended the timer.
+          # Self-counting is fixed in 1.3.2, but a generic hard-error breaker
+          # cannot distinguish a stale foreground from a broken transport.
+          # Keep it opt-in: config.enabled:true or DSH_SKYDIVE_PROGRESS_GUARD=1.
+          - id: tool-cua-progress-guard
+            name: 'dsh-skydive/computer-use/cua-progress-guard'
+            config:
+              enabled: false
+              failureThreshold: 4
+              windowMs: 120000
+              cooldownMs: 60000
+          # 1.5 latency contract: fixed numeric CUA timers >=800 ms are denied
+          # before dispatch so the model rewrites them as adaptive state/screen
+          # polling. Interactive yt-dlp calls require a short socket timeout and
+          # zero retries. No tool arguments are rewritten or hidden.
+          - id: tool-sky-speed-guard
+            name: 'dsh-skydive/computer-use/sky-speed-guard'
+            config:
+              enabled: true
+          # 1.3 canary: structured DOM/fill/typed upload through an explicitly
+          # supplied loopback Chrome DevTools endpoint. No endpoint by default,
+          # so it stays unregistered. Set DSH_SKYDIVE_SKY_BROWSER to a loopback
+          # http://127.0.0.1:PORT endpoint (or enabled:true + endpoint) after a
+          # dedicated-browser canary. It never launches Chrome by itself.
+          - id: tool-sky-browser
+            name: 'dsh-skydive/computer-use/sky-browser'
+            config:
+              enabled: false
+              endpoint: ''
+          # 1.3 canary: reviewed parameterized semantic browser recipes.
+          # Default OFF; requires enabled:true + loopback endpoint + explicit
+          # recipesDir. Preview is default; run never retries failed mutations.
+          - id: tool-sky-playbook
+            name: 'dsh-skydive/computer-use/sky-playbook'
+            config:
+              enabled: false
+              endpoint: ''
+              recipesDir: ''
+          # Native window/popup perception and verified-control atlas. Read-only
+          # window listing is on by default; memory writes require explicit
+          # observed evidence. Kill switch DSH_SKYDIVE_SKY_UI=0.
+          - id: tool-sky-ui
+            name: 'dsh-skydive/computer-use/sky-ui'
+            config:
+              enabled: true
+              memoryDir: ''
+              # Local RapidOCR text grounding is optional; defaults discover
+              # the isolated runtime under ~/.dsh/dsh-skydive/ocr-runtime/site.
+              # Set these to override, or leave OCR uninstalled to receive a
+              # typed unavailable receipt (window listing/memory still work).
+              ocrPython: ''
+              ocrDepsDir: ''
+              ocrWorkerPath: ''
           # Official ui-cua now owns cua_run_code and the GUI tools, so the old
           # tool-computer-use row is not mounted. This thin row still consumes the
           # skydive host's pending lasso seed and attaches the circled screenshot to

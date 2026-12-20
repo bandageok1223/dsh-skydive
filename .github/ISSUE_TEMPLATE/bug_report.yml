@@ -1,0 +1,52 @@
+name: 🐞 真实场景问题 / Bug report
+description: 报告可复现的识别、操作回执、流程或安装问题。请先脱敏。
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢帮助 Skydive 变得更可靠。请勿粘贴私人聊天正文、密码、令牌、验证码或完整个人截图；只保留复现需要的脱敏信息。
+  - type: input
+    id: version
+    attributes:
+      label: Skydive / DeepSeek Harness 版本
+      placeholder: "Skydive 1.7.0, DSH 0.3.0-rc.2"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 系统与显示环境
+      placeholder: "Windows 11 x64, 125% scaling, single display"
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: 你想让 Skydive 完成什么
+      description: 用不含隐私的通用步骤描述目标、期望的完成证据。
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: 实际发生了什么
+      description: 是没理解、点错位置、误报完成、一直等待、报错，还是结束后未清理？给出大致耗时。
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 脱敏日志 / 回执
+      description: 可运行 node tools/perf/analyze-execution-overhead.mjs <session> 并只贴聚合数字；工具回执可贴 ok/status/changed/stable/timeout 等字段。不要贴密钥和个人内容。
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已移除私人聊天、令牌、密码、验证码及不必要的截图。
+          required: true
+        - label: 这不是安全漏洞；漏洞请通过仓库 Security 私下报告。
+          required: true

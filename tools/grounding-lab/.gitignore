@@ -1,0 +1,11 @@
+# Isolated OCR dependencies, logs, calibration scratch data and caches
+scratch/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.cache/
+
+# Large generated image diagnostics stay local; textual evidence stays in out/
+out/dataset/images/
+out/diagnostics/

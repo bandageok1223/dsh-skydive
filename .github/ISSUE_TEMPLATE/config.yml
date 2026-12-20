@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 📥 下载最新版 / Latest release
+    url: https://github.com/bandageok1223/dsh-skydive/releases/latest
+    about: 安装包、版本说明和校验信息。
+  - name: 🧪 查看实测方法和边界
+    url: https://github.com/bandageok1223/dsh-skydive/blob/main/docs/EXECUTION-SPEED-2026-12-18.md
+    about: 了解速度、OCR 准确率、复现实验及尚未验证的场景。

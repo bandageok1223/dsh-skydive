@@ -64,6 +64,34 @@
       "types": "./dist/computer-use/sky-batch.d.ts",
       "default": "./dist/computer-use/sky-batch.js"
     },
+    "./computer-use/sky-file-dialog": {
+      "types": "./dist/computer-use/sky-file-dialog.d.ts",
+      "default": "./dist/computer-use/sky-file-dialog.js"
+    },
+    "./computer-use/cua-progress-guard": {
+      "types": "./dist/computer-use/cua-progress-guard.d.ts",
+      "default": "./dist/computer-use/cua-progress-guard.js"
+    },
+    "./computer-use/sky-browser": {
+      "types": "./dist/computer-use/sky-browser.d.ts",
+      "default": "./dist/computer-use/sky-browser.js"
+    },
+    "./computer-use/sky-playbook": {
+      "types": "./dist/computer-use/sky-playbook.d.ts",
+      "default": "./dist/computer-use/sky-playbook.js"
+    },
+    "./computer-use/sky-ui": {
+      "types": "./dist/computer-use/sky-ui.d.ts",
+      "default": "./dist/computer-use/sky-ui.js"
+    },
+    "./computer-use/sky-speed-guard": {
+      "types": "./dist/computer-use/sky-speed-guard.d.ts",
+      "default": "./dist/computer-use/sky-speed-guard.js"
+    },
+    "./computer-use/sky-pace": {
+      "types": "./dist/computer-use/sky-pace.d.ts",
+      "default": "./dist/computer-use/sky-pace.js"
+    },
     "./desktop": {
       "types": "./dist/desktop/index.d.ts",
       "default": "./dist/desktop/index.js"

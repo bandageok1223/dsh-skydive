@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>SkySpeed Lab — Ready</title>
+  <style>
+    html, body { margin: 0; width: 100%; height: 100%; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; background: #f3f5fa; color: #18243b; }
+    main { position: absolute; inset: 0; }
+    h1 { position: absolute; left: 48px; top: 38px; margin: 0; font-size: 36px; }
+    #state { position: absolute; left: 48px; top: 104px; font-size: 25px; font-weight: 700; color: #546789; }
+    button { position: absolute; width: 210px; height: 68px; border: 1px solid #1c4f9c; border-radius: 12px; background: #2563c9; color: white; font-size: 24px; font-weight: 700; cursor: pointer; }
+    button:focus-visible { outline: 4px solid #ff9d00; outline-offset: 4px; }
+    button.working { animation: pulse .35s ease-in-out 2 alternate; }
+    @keyframes pulse { from { box-shadow: 0 0 0 0 #9cc4ff; } to { box-shadow: 0 0 0 15px rgba(156,196,255,0); } }
+    #like { left: 48px; top: 174px; }
+    #coin { left: 304px; top: 174px; background: #c17b16; border-color: #8d580d; }
+    #favorite { left: 560px; top: 174px; background: #198064; border-color: #0f5c47; }
+    body[data-state="done"] { background: #e5f3eb; }
+    body[data-state="done"] #state { color: #116244; }
+    body[data-state="done"] #like { background: #16815d; border-color: #0e5a41; }
+    body[data-state="done"] #like::after { content: " ✓"; }
+    #dialog { position: absolute; left: 226px; top: 292px; width: 440px; height: 166px; box-sizing: border-box; padding: 24px; border-radius: 18px; background: white; box-shadow: 0 14px 44px rgba(20,34,60,.28); display: none; }
+    #dialog.open { display: block; }
+    #dialog p { margin: 0 0 18px; font-size: 23px; font-weight: 650; }
+    #confirm { position: absolute; left: 166px; top: 72px; width: 180px; height: 56px; background: #d6531f; border-color: #9e3912; }
+  </style>
+</head>
+<body data-state="idle">
+  <main>
+    <h1>SkySpeed Lab</h1>
+    <div id="state" role="status">IDLE</div>
+    <button id="like" type="button">Like</button>
+    <button id="coin" type="button">Coin</button>
+    <button id="favorite" type="button">Favorite</button>
+    <section id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
+      <p id="dialogTitle">Confirm coin?</p>
+      <button id="confirm" type="button">Confirm</button>
+    </section>
+  </main>
+  <script>
+    const q = new URLSearchParams(location.search)
+    const delay = Math.max(0, Math.min(5000, Number(q.get('delay') ?? 900)))
+    const state = document.getElementById('state')
+    const like = document.getElementById('like')
+    const coin = document.getElementById('coin')
+    const dialog = document.getElementById('dialog')
+    const confirm = document.getElementById('confirm')
+    let pending = false
+    like.addEventListener('click', () => {
+      if (pending) return
+      pending = true
+      like.classList.add('working')
+      state.textContent = 'REQUESTING LIKE…'
+      // Deliberate immediate, settling visual focus/ripple transient. Real site
+      // update arrives only after the server-delay window.
+      setTimeout(() => { like.classList.remove('working') }, 300)
+      setTimeout(() => {
+        document.body.dataset.state = 'done'
+        state.textContent = 'LIKE CONFIRMED'
+        pending = false
+      }, delay)
+    })
+    coin.addEventListener('click', () => {
+      state.textContent = 'COIN DIALOG OPEN'
+      dialog.classList.add('open')
+    })
+    confirm.addEventListener('click', () => {
+      dialog.classList.remove('open')
+      state.textContent = 'COIN CONFIRMED'
+    })
+  </script>
+</body>
+</html>
