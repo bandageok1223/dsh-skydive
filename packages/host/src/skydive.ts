@@ -84,7 +84,7 @@ import {
   parseGuideAnnotationItems,
   type GuideAnnotateOutcome,
 } from './guide.ts'
-import { tokensMatch } from './routes.ts'
+import { tokensMatch, type WebVoiceSelection } from './routes.ts'
 import { OVERLAY_GUARD_ACK_TIMEOUT_MS, createOverlayGuard } from './overlay-guard.ts'
 import {
   LassoController,
@@ -537,6 +537,8 @@ export class SkydiveRuntime {
   private readonly voiceQueue: PendingVoicePrompt[] = []
   /** Exact-transcript dedupe for late/duplicate ASR finalisation. */
   private recentVoiceUtterance: { text: string; at: number } | undefined
+  private webVoiceSession: (WebVoiceSelection & { updatedAt: number }) | undefined
+  private recentWebVoiceUtterance: { sessionId: string; text: string; at: number } | undefined
   /** Pending lasso screenshots waiting for their instruction. */
   private readonly lasso: LassoController
   /** The signed-in account's recharge balance, read only while the satellite asks for it. */
@@ -751,6 +753,7 @@ export class SkydiveRuntime {
       open: () => openVoiceChild(),
       interject: (text) => { void this.onInterject(text) },
       route: (text) => this.routeVoiceUtterance(text),
+      forwardTranscript: (text) => this.forwardWebVoice(text),
       queue: (text) => { this.queueVoiceUtterance(text) },
       stopTurn: () => {
         if (!this.turnRunning) return
@@ -1354,6 +1357,58 @@ export class SkydiveRuntime {
     this.block(key, 'user', trimmed, false, 'set')
     const lassoId = this.lasso.claimLatest(this.sessionId)
     await this.preempt(trimmed, key, lassoId)
+  }
+
+  /** A background tab may renew its own report but cannot replace a more recently focused tab. */
+  noteWebVoiceSession(selection: WebVoiceSelection): void {
+    const previous = this.webVoiceSession
+    if (previous && (selection.focusedAt < previous.focusedAt
+      || selection.tab === previous.tab && selection.sequence <= previous.sequence
+      || selection.tab !== previous.tab && selection.focusedAt === previous.focusedAt)) return
+
+    this.webVoiceSession = { ...selection, updatedAt: Date.now() }
+  }
+
+  /** Queue finalized speech using the chosen Session's existing model and preset. */
+  private forwardWebVoice(text: string): boolean {
+    // Standalone Skydive, or a Host without the Web selection bridge, still owns its voice input.
+    const target = this.webVoiceSession
+    // A spoken instruction paired with a pending capture still belongs to the ball's lasso flow.
+    if (!target || this.lasso.claimLatest(this.sessionId) !== undefined) return false
+    const classified = classifyVoiceUtterance(text)
+    if (classified.action === 'ignore') return true
+    if (classified.action === 'stop') return false
+
+    const now = Date.now()
+    if (target.closed || now - target.updatedAt > 30_000 || !target.sessionId) {
+      this.status('请先在本机的 DSH 网页打开一个会话，再说一次')
+      return true
+    }
+
+    const { sessionId } = target
+    if (sessionId === this.sessionId) return false
+    const normalized = normalizeUtterance(classified.text)
+    const recent = this.recentWebVoiceUtterance
+    if (recent?.sessionId === sessionId && recent.text === normalized && now - recent.at < 3000) return true
+    const utterance = { sessionId, text: normalized, at: now }
+    this.recentWebVoiceUtterance = utterance
+    this.voice.activity()
+    this.run('send voice to current DSH session', async () => {
+      try {
+        await this.ctx.sessionController.prompt({
+          requestId: randomUUID(),
+          sessionId,
+          mode: 'queue',
+          content: [{ type: 'text', text: classified.text }],
+          clientTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        }, new AbortController().signal)
+        this.status('已发送到当前 DSH 会话')
+      } catch (error) {
+        if (this.recentWebVoiceUtterance === utterance) this.recentWebVoiceUtterance = undefined
+        throw error
+      }
+    })
+    return true
   }
 
   /**

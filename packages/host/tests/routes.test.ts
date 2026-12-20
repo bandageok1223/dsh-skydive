@@ -98,6 +98,7 @@ describe('settings routes', () => {
       helperAuthorized: (token) => tokensMatch(token, 'helper-secret'),
       takeJump: () => null,
       confirmJump() {},
+      noteWebVoiceSession(selection) { calls.push(selection) },
       takeSettingsOpen: () => null,
       confirmSettingsOpen() {},
       async publishChrome() { calls.push('chrome') },
@@ -138,7 +139,7 @@ describe('settings routes', () => {
         autoRenew: true,
       }),
     }
-    let handler: ((req: IncomingMessage, res: ServerResponse) => Promise<void>) | undefined
+    let handler: ((req: IncomingMessage, res: ServerResponse, peer?: { principal: { kind: string } }) => Promise<void>) | undefined
     let requestTarget: Record<string, number> | undefined
     let failThumb = false
     let fullReads = 0
@@ -183,6 +184,32 @@ describe('settings routes', () => {
     const denied = response()
     await handler(request('GET', '/.dsh-skydive/settings'), denied)
     assert.equal(denied.status, 401)
+
+    const voiceSelection = {
+      tab: '6ab994d0-6045-43c6-b089-632a3085971d',
+      focusedAt: Date.now(),
+      sequence: 1,
+      sessionId: 'session-live',
+      closed: false,
+    }
+    const voiceReport = (address: string, site: string) => Object.assign(
+      request('POST', '/.dsh-skydive/voice-session', JSON.stringify(voiceSelection), { 'sec-fetch-site': site }),
+      { socket: { remoteAddress: address } },
+    )
+    for (const [address, site, principal] of [
+      ['192.0.2.10', 'same-origin', 'owner'],
+      ['127.0.0.1', 'cross-site', 'owner'],
+      ['127.0.0.1', 'same-origin', 'guest'],
+    ] as const) {
+      const voiceRejected = response()
+      await handler(voiceReport(address, site), voiceRejected, { principal: { kind: principal } })
+      assert.equal(voiceRejected.status, 403)
+    }
+    assert.equal(calls.length, 0)
+    const voiceAccepted = response()
+    await handler(voiceReport('127.0.0.1', 'same-origin'), voiceAccepted, { principal: { kind: 'owner' } })
+    assert.equal(voiceAccepted.status, 200)
+    assert.deepEqual(calls.pop(), voiceSelection)
     assert.equal(denied.body.length, 0)
 
     const helperSettings = response()

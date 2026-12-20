@@ -719,6 +719,35 @@ describe('ball control socket', { concurrency: 1 }, () => {
     }
   })
 
+  it('queues speech in the most recently focused DSH Web conversation', () => {
+    const { runtime, calls } = boot()
+    const input = runtime as unknown as { forwardWebVoice(text: string): boolean }
+    const first = { tab: 'tab-a', focusedAt: Date.now(), sequence: 1, sessionId: 'session-a', closed: false }
+    const second = { tab: 'tab-b', focusedAt: first.focusedAt + 1, sequence: 1, sessionId: 'session-b', closed: false }
+
+    assert.equal(input.forwardWebVoice('请记录这句话。'), false, 'standalone Skydive uses its own session')
+    runtime.noteWebVoiceSession(first)
+    assert.equal(input.forwardWebVoice('请记录第一条。'), true)
+    runtime.noteWebVoiceSession(second)
+    runtime.noteWebVoiceSession({ ...first, sequence: 2 })
+    assert.equal(input.forwardWebVoice('请记录第二条。'), true)
+    assert.equal(input.forwardWebVoice('请记录第二条。'), true, 'duplicate final transcripts are consumed once')
+
+    runtime.noteWebVoiceSession({ ...first, focusedAt: second.focusedAt + 1, sequence: 3 })
+    assert.equal(input.forwardWebVoice('请记录第三条。'), true)
+    assert.deepEqual(calls.prompt.map(({ sessionId, mode, content }) => [sessionId, mode, content?.[0]?.text]), [
+      ['session-a', 'queue', '请记录第一条。'],
+      ['session-b', 'queue', '请记录第二条。'],
+      ['session-a', 'queue', '请记录第三条。'],
+    ])
+    assert.equal(calls.create.length, 0)
+    assert.equal(calls.cancel.length, 0)
+
+    runtime.noteWebVoiceSession({ ...first, focusedAt: second.focusedAt + 1, sequence: 4, sessionId: null, closed: true })
+    assert.equal(input.forwardWebVoice('请记录这条没有目标的语音。'), true)
+    assert.equal(calls.prompt.length, 3, 'closing the active tab does not leak a transcript into another conversation')
+  })
+
   it('promotes a voice instruction queued behind an action as soon as the action returns, before self-review', async () => {
     const harness = boot()
     const client = await connect(harness.runtime)

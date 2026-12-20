@@ -69,6 +69,8 @@ export interface VoiceControllerOptions {
   open(): VoiceLink | undefined
   /** 插话原话。skydive 会硬停旧轮，再把这句话当作新任务发送。 */
   interject?(text: string): void
+  /** True if the host handled this final transcript outside the ball's session. */
+  forwardTranscript?(text: string): boolean
   /**
    * Optional deterministic gate for continuous-mode final transcripts. When absent,
    * every utterance keeps the legacy interject behaviour. The host maps noisy input
@@ -805,6 +807,7 @@ export class VoiceController {
       const spoken = text.trim()
       if (!spoken) return this.poll()
       if (isDismiss(spoken, settings.dismissPhrases)) return this.dismiss()
+      if (this.options.forwardTranscript?.(spoken)) return this.poll()
       const routed = this.options.route?.(spoken)
       if (routed) {
         debug(`route action=${routed.action} reason=${routed.reason ?? ''} text=${(routed.text ?? spoken).slice(0, 60)}`)
@@ -822,6 +825,7 @@ export class VoiceController {
       const spoken = stripWakePrefix(text, settings.wakeWords)
       if (!spoken) return this.poll()
       if (isDismiss(spoken, settings.dismissPhrases)) return this.dismiss()
+      if (this.options.forwardTranscript?.(spoken)) return this.poll()
       this.options.send({ type: 'voice-prompt', text: spoken })
       this.activity()
       return this.poll()
@@ -831,7 +835,10 @@ export class VoiceController {
     if (isDismiss(spoken, settings.dismissPhrases)) return this.dismiss()
     // `keyword` is the acoustic spotter's evidence that the name was actually spoken;
     // the transcript mangles it («下培鱼» for «大肥鱼») often enough to need both.
-    if (keyword || isInterject(spoken, settings.interjectKeyword)) return this.interject(spoken)
+    if (keyword || isInterject(spoken, settings.interjectKeyword)) {
+      if (this.options.forwardTranscript?.(spoken)) return this.poll()
+      return this.interject(spoken)
+    }
     this.poll()
   }
 
