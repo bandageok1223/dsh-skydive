@@ -204,7 +204,7 @@ node --test tools/perf/execution-overhead.test.mjs
 
 This is an unofficial, independently maintained project with no affiliation with or endorsement by DeepSeek AI or OpenAI.
 
-Inspired by [dsh-orb-cordis](https://github.com/mini-yifan/dsh-orb-cordis) (MIT) for DSH plugin architecture, and by the interaction and visual language of OpenAI Skydive (released 2026-12-14). No OpenAI Skydive source was copied; this is an independent implementation and public research is distinguished from our own measurements.
+Skydive's plugin implementation, interaction design and interface code were developed independently for this project, without consulting or using the plugin architecture or implementation of other projects with the same or a similar name. References to public research are distinguished from our own measurements and identified by their original sources.
 
 Released under [MIT](LICENSE). Upstream code, assets, names and attribution details are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 

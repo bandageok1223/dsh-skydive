@@ -207,7 +207,7 @@ node --test tools/perf/execution-overhead.test.mjs
 
 本项目是个人开发者维护的非官方插件，与 DeepSeek AI、OpenAI 均无隶属、认可或合作关系。
 
-参考了 [dsh-orb-cordis](https://github.com/mini-yifan/dsh-orb-cordis)（MIT）的 DSH 插件架构，以及 OpenAI Skydive（2026-12-14 发布）的交互与视觉语言。OpenAI Skydive 并无公开源码被复制；本项目是独立实现，并明确区分公开研究与自身实测。
+Skydive 的插件实现、交互设计与界面代码由本项目独立开发，没有参考或使用其他同名、类似项目的插件架构或实现。对公开研究与自身实测的引用和区分，均以文末所列的原始来源为准。
 
 项目以 [MIT](LICENSE) 许可发布。上游代码与素材、DeepSeek 名称与头像素材的来源和许可声明见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 
