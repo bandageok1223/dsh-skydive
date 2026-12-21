@@ -1,8 +1,8 @@
 {
   "name": "dsh-skydive",
-  "version": "1.2.0",
+  "version": "1.7.4",
   "type": "module",
-  "description": "Installable Skydive bundle. Adds the top-screen DeepSeek indicator, guidance annotations, and the Computer Use and Code Agent presets.",
+  "description": "Skydive desktop companion for DeepSeek Harness: floating voice/text controls, screen-circle attachments, optional local OCR and adaptive Computer Use tools.",
   "keywords": [
     "dsh",
     "deepseek-harness",
@@ -10,15 +10,18 @@
     "plugin",
     "computer-use",
     "skydive",
-    "desktop"
+    "desktop",
+    "dsh-plugin",
+    "voice",
+    "ocr"
   ],
-  "homepage": "https://github.com/mini-yifan/dsh-skydive-cordis#readme",
+  "homepage": "https://github.com/bandageok1223/dsh-skydive#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/mini-yifan/dsh-skydive-cordis.git"
+    "url": "git+https://github.com/bandageok1223/dsh-skydive.git"
   },
   "bugs": {
-    "url": "https://github.com/mini-yifan/dsh-skydive-cordis/issues"
+    "url": "https://github.com/bandageok1223/dsh-skydive/issues"
   },
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
