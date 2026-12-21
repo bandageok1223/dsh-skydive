@@ -30,6 +30,43 @@ export interface SkydiveAgentStatus {
 /** The guard never waits for the official 80% window on a long-context model. */
 export const CONTEXT_WINDOW_GUARD_RATIO = 0.8
 
+/**
+ * A long-lived voice conversation accumulates old screenshots, tool receipts and
+ * unrelated tasks. At 100k that history is already expensive to route; real
+ * TTFT measurements showed several seconds at only ~50k. A clearly new,
+ * self-contained request at this lower boundary gets a clean conversation,
+ * while follow-ups keep the existing history up to the configured threshold.
+ */
+export const FRESH_TASK_RENEWAL_TOKENS = 40_000
+
+/**
+ * Conservative task-boundary detection. Only short, explicit, self-contained
+ * imperatives qualify; anything that may depend on prior screens, objects,
+ * corrections or task state stays in the current conversation.
+ */
+export function isSelfContainedNewTask(prompt: string | undefined): boolean {
+  if (typeof prompt !== 'string') return false
+  const text = prompt.trim()
+  if (!text) return false
+  const compact = text.replace(/[\s\p{P}\p{S}]/gu, '')
+  const cjkLength = Array.from(compact).filter(ch => /[\u3400-\u9fff]/u.test(ch)).length
+  const englishWords = text.match(/[A-Za-z]+(?:'[A-Za-z]+)?/g) ?? []
+  // Explicit verbs plus the anaphora exclusions below make short commands such
+  // as the real “帮我打开油管。” self-contained; the earlier length-10 gate
+  // missed it and left the next request on a costly 70k-token history.
+  if (cjkLength < 4 && englishWords.length < 2) return false
+  // Anaphora, corrections and continuations need the existing referents.
+  if (/^(?:继续|接着|然后|还有|另外|以及|再|下面|接下来|现在|同样|照这|按这|它|他|她|这个|那个|这些|那些|第一条|上一条|第[一二三四五六七八九十\d]+条|改成|改为|换成|换掉|取消|算了|停|暂停|不要|别)/u.test(text)) return false
+  if (/(?:这个|那个|这些|那些|它们|它|刚才|之前|前面|上面|刚才的|前面的|同样的|照刚才)/u.test(text)) return false
+  if (/^(?:this|that|it|they|those|these|same|again|continue|keep going|now|next|instead|actually|change|undo|cancel|stop|don['’]?t)\b/i.test(text)) return false
+  if (/\b(?:this|that|it|its|they|them|those|these|previous|earlier|same|above|again)\b/i.test(text)) return false
+  // Must begin with a task verb (optional polite mobile prefix), not a question.
+  const imperative = /^(?:(?:请|麻烦|帮我|帮忙|能不能|可以|能否)\s*)?(?:打开|搜索|查找|查询|查一下|看看|查看|截屏|截图|创建|新建|写|编辑|修改|保存|下载|上传|整理|列出|对比|制作|播放|发送|填写|填入|进入|运行|检查|修复|实现|优化|更新|重启|关闭|删除|移动|复制|设置|调整|翻译|总结|解释|朗读|购买|预订|打开|调研|研究)/u
+  const english = /^(?:please\s+)?(?:open|search|find|look\s+up|check|create|write|edit|save|download|upload|organize|list|compare|make|play|send|fill|enter|run|fix|implement|optimize|update|restart|close|delete|move|copy|set|adjust|translate|summari[sz]e|explain|research|book|buy)\b/i
+  if (!imperative.test(text) && !english.test(text)) return false
+  return !/[?？]\s*$/u.test(text)
+}
+
 export interface DurableEventLike {
   readonly type: string
   readonly seq?: number
@@ -57,6 +94,8 @@ export interface ContextRenewInput {
   readonly sessionRunning: boolean
   /** A lasso screenshot waits for this prompt; rotating would clear its pending binding. */
   readonly hasAttachment: boolean
+  /** The new user's text, used only for conservative task-boundary detection. */
+  readonly prompt?: string | undefined
 }
 
 export function emptyAgentStatus(policy: {
@@ -97,7 +136,9 @@ export function shouldRenewContext(input: ContextRenewInput): boolean {
   if (!input.autoRenew || input.sessionRunning || input.hasAttachment) return false
   if (typeof input.tokens !== 'number' || !Number.isFinite(input.tokens) || input.tokens <= 0) return false
   const limit = effectiveContextThreshold(input.configuredThreshold, input.contextWindow)
-  return input.tokens >= limit
+  if (input.tokens >= limit) return true
+  const boundary = Math.min(limit, FRESH_TASK_RENEWAL_TOKENS)
+  return input.tokens >= boundary && isSelfContainedNewTask(input.prompt)
 }
 
 function record(value: unknown): Record<string, unknown> | undefined {

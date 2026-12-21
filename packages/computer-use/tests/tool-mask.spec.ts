@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import type { Agent } from '@deepseek-ai/dsh-agent'
-import { maskSkydiveTools, SKYDIVE_TOOL_ALLOWLIST } from '../src/tool-mask.ts'
+import { apply, maskSkydiveTools, SKYDIVE_TOOL_ALLOWLIST } from '../src/tool-mask.ts'
 
 function fakeAgent(preset: string, names: readonly string[]) {
   let denied: readonly string[] | undefined
@@ -57,6 +57,40 @@ describe('Skydive inherited-tool mask', () => {
     const clean = fakeAgent('computer-use', ['cua_run_code', 'pwsh', 'web_search'])
     expect(maskSkydiveTools(clean.agent)).toBeUndefined()
     expect(clean.denied()).toBeUndefined()
+  })
+
+  it('recomputes the mask when late MCP tools register after agent creation', () => {
+    const names = ['cua_run_code', 'pwsh', 'sky_batch']
+    let denied: readonly string[] | undefined
+    let disposed = 0
+    const handlers = new Map<string, (...args: any[]) => any>()
+    const agent: any = {
+      session: { header: { agentPreset: 'computer-use' } },
+      ctx: { tools: {
+        getAll: () => names.map(name => ({ name })),
+        restrict: (filter: { deny?: readonly string[] }) => {
+          denied = filter.deny
+          return () => { disposed += 1 }
+        },
+      } },
+    }
+    const ctx: any = {
+      on: (event: string, handler: (...args: any[]) => any) => { handlers.set(event, handler) },
+      effect: (install: () => () => void) => install(),
+    }
+    apply(ctx)
+    handlers.get('agent/created')?.({agent})
+    expect(denied).toBeUndefined()
+    names.push('mcp__earshot__measure', 'mcp__earshot__critique')
+    handlers.get('tools/change')?.()
+    expect(denied).toEqual(['mcp__earshot__measure', 'mcp__earshot__critique'])
+    expect(disposed).toBeLessThanOrEqual(1)
+    names.push('mcp__godot__godot_game_get')
+    handlers.get('tools/change')?.()
+    expect(denied).toContain('mcp__godot__godot_game_get')
+    expect(denied).not.toContain('cua_run_code')
+    handlers.get('agent/disposed')?.({agent})
+    expect(disposed).toBeGreaterThanOrEqual(2)
   })
 
   it('is mounted in the foreground preset and carries the live-narration/native-popup guardrails', () => {

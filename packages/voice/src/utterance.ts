@@ -62,6 +62,15 @@ const BACKCHANNEL = new RegExp(
 )
 
 /**
+ * Whole-utterance evaluative asides after seeing a result. These are feedback
+ * about the assistant, not a new imperative: forwarding "确实能用。" as a fresh
+ * voice command preempts the task that just produced the result. Questions
+ * ("确实能用吗") and phrases with an additional request ("确实能用，继续") stay
+ * commands because they are not matched as a whole utterance.
+ */
+const EVALUATIVE_ASIDE = /^(?:确实能用|确实可以用了?|确实不错|真的不错|挺好用的?|很好用|真好用|真棒|真厉害|好厉害|太棒了?|挺快的?|还不错)(?:啊|呀|吧|哦)?$/iu
+
+/**
  * Spoken stutters that are pure disfluency, never meaningful Chinese reduplication.
  * Restricting the closed list keeps "看看", "想想", "研究研究" and similar real words intact.
  */
@@ -80,6 +89,9 @@ function repairVoiceDictation(text: string): string {
   return text
     .replace(/([A-Za-z0-9_-]+)点(txt|md|markdown|docx?|xlsx?|pptx?|pdf|jpe?g|png|gif|webp|bmp|json|ya?ml|toml|ini|log|csv|tsx?|jsx?|mjs|cjs|html?|css|scss|vue|py|java|cpp|zip|rar|7z|exe|bat|ps1|mp[34]|wav|mov|mkv|avi)(?![A-Za-z0-9])/giu, (_m, stem: string, ext: string) => `${stem}.${ext}`)
     .replace(/从头不放(?=\s*(?:吧|啊|呀|。|！|!|$))/gu, '从头播放')
+    // Observed mixed-script ASR truncation of the common "继续". Whole-word
+    // only: "继u。" -> "继续。"; ordinary Latin identifiers are untouched.
+    .replace(/^继u(?=$|[\s，,。.、；;：:！!？?~～])/iu, '继续')
 }
 
 /** Whole-utterance stop requests. Optional particles are tolerated. */
@@ -147,6 +159,7 @@ export function classifyVoiceUtterance(raw: string, options: ClassifyUtteranceOp
   const normalized = normalizeUtterance(cleaned)
   if (!normalized) return { action: 'ignore', text: original, reason: 'backchannel' }
   if (BACKCHANNEL.test(normalized)) return { action: 'ignore', text: original, reason: 'backchannel' }
+  if (EVALUATIVE_ASIDE.test(normalized)) return { action: 'ignore', text: original, reason: 'evaluative-aside' }
   if (isHallucinationOnly(normalized)) return { action: 'ignore', text: original, reason: 'media-hallucination' }
 
   if (STOP_WORDS.has(normalized) || STOP_WORDS.has(normalized.replace(/[了吧啊呀啦嘛呢]+$/u, ''))) {

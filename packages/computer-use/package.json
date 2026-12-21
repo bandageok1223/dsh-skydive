@@ -18,10 +18,6 @@
       "types": "./lib/code-agent-registry.d.ts",
       "default": "./lib/code-agent-registry.js"
     },
-    "./cua-progress-guard": {
-      "types": "./lib/cua-progress-guard.d.ts",
-      "default": "./lib/cua-progress-guard.js"
-    },
     "./guide": {
       "types": "./lib/guide.d.ts",
       "default": "./lib/guide.js"
@@ -29,18 +25,6 @@
     "./sky-batch": {
       "types": "./lib/sky-batch.d.ts",
       "default": "./lib/sky-batch.js"
-    },
-    "./sky-file-dialog": {
-      "types": "./lib/sky-file-dialog.d.ts",
-      "default": "./lib/sky-file-dialog.js"
-    },
-    "./sky-browser": {
-      "types": "./lib/sky-browser.d.ts",
-      "default": "./lib/sky-browser.js"
-    },
-    "./sky-playbook": {
-      "types": "./lib/sky-playbook.d.ts",
-      "default": "./lib/sky-playbook.js"
     },
     "./sky-ui": {
       "types": "./lib/sky-ui.d.ts",

@@ -48,6 +48,19 @@ describe('voice utterance hygiene (post-ASR, pre-dispatch)', () => {
     assert.equal(classifyVoiceUtterance('谢谢观看，然后帮我打开设置').action, 'command', 'a real suffix keeps the command')
   })
 
+  it('does not turn an evaluative aside after a completed action into a new task or interruption', () => {
+    for (const text of ['确实能用。', '确实能用啊', '确实可以用了', '真的不错。', '挺好用的', '很好用', '真厉害！']) {
+      assert.equal(classifyVoiceUtterance(text, { busy: true }).action, 'ignore', `pure evaluative aside: ${text}`)
+    }
+    for (const text of ['确实能用吗？', '确实能用，继续。', '挺好用的，帮我保存。']) {
+      assert.equal(classifyVoiceUtterance(text, { busy: true }).action, 'command', `questions or new intent stay actionable: ${text}`)
+    }
+    // Field observation: SenseVoice emitted a mixed-script truncation for 继续.
+    assert.equal(cleanVoiceUtterance('继u。'), '继续。')
+    assert.equal(classifyVoiceUtterance('继u。', { busy: true }).action, 'command')
+    assert.equal(cleanVoiceUtterance('继续研究一下'), '继续研究一下', 'does not rewrite ordinary continuation commands')
+  })
+
   it('recognises explicit stop phrases only as whole utterances', () => {
     for (const text of ['停', '停下', '停下来吧', '停一下。', '停止任务', '算了', '取消', '不用了', '先这样吧', '可以了', 'Stop', 'cancel', '够了。', '等等', '等一下。', '先等一下', '慢着']) {
       assert.equal(classifyVoiceUtterance(text, { busy: true }).action, 'stop', `expected stop for ${text}`)

@@ -48,28 +48,53 @@ export function maskSkydiveTools(agent: Agent): (() => void) | undefined {
 
 /** Install the mask for every Skydive agent created in this preset. */
 export function apply(ctx: Context): void {
-  const masks = new Map<object, () => void>()
-  const attach = (agent: Agent): void => {
-    if (masks.has(agent)) return
+  const agents = new Set<Agent>()
+  const masks = new Map<Agent, () => void>()
+  let refreshing = false
+  /**
+   * Recompute from the unfiltered registry. MCP suites on this desktop register
+   * asynchronously: the 2026-12-21 restart showed all 16 earshot audio tools
+   * arriving after agent/created, bypassing a one-shot snapshot and consuming
+   * 24,523 of 45,348 tool-schema characters in the voice request. `restrict`
+   * compiles a static deny set, so lift the previous mask, read again and
+   * install the new snapshot whenever the registry changes.
+   */
+  const refresh = (agent: Agent): void => {
+    if (!agents.has(agent) || refreshing) return
+    refreshing = true
     try {
+      masks.get(agent)?.()
+      masks.delete(agent)
       const dispose = maskSkydiveTools(agent)
       if (dispose !== undefined) masks.set(agent, dispose)
     } catch {
       // A future DSH without the restrict contract must not stop the agent from
       // starting; it simply keeps the inherited tool list.
+    } finally {
+      refreshing = false
     }
   }
   ctx.on('agent/created', ({ agent }) => {
-    attach(agent)
+    if (agent.session.header.agentPreset !== 'computer-use') return undefined
+    agents.add(agent)
+    refresh(agent)
+    return undefined
+  }, { global: true })
+  ctx.on('tools/change', () => {
+    // Disposing/appending a restriction emits tools/change again; `refreshing`
+    // collapses those nested notifications into the one authoritative pass.
+    for (const agent of [...agents]) refresh(agent)
     return undefined
   }, { global: true })
   ctx.on('agent/disposed', ({ agent }) => {
     masks.get(agent)?.()
     masks.delete(agent)
+    agents.delete(agent)
     return undefined
   }, { global: true })
   ctx.effect(() => () => {
     for (const dispose of masks.values()) dispose()
     masks.clear()
+    agents.clear()
   })
 }

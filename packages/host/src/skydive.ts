@@ -1275,7 +1275,7 @@ export class SkydiveRuntime {
       let sessionId = await this.ensureSession()
       // Both checks run while the session is still idle and before the user bubble starts a
       // turn. Renewal may replace the conversation; model migration then runs on the active one.
-      sessionId = await this.renewContextForPrompt(sessionId, lassoId)
+      sessionId = await this.renewContextForPrompt(sessionId, trimmed, lassoId)
       await this.syncInheritedModelForPrompt(sessionId)
       this.beginTurn()
       begun = true
@@ -3610,7 +3610,7 @@ export class SkydiveRuntime {
    * workspace; the old one stays in official history. The user bubble already shown by the
    * caller is replayed into the new transcript, and any failure keeps the old conversation.
    */
-  private async renewContextForPrompt(sessionId: string, lassoId?: string): Promise<string> {
+  private async renewContextForPrompt(sessionId: string, prompt: string, lassoId?: string): Promise<string> {
     const policy = this.store.contextPolicy()
     if (!policy.autoRenew || this.turnRunning || this.pendingPrompt !== undefined) return sessionId
     // resetTranscript() clears session-bound lasso state: never rotate when a screenshot
@@ -3627,6 +3627,7 @@ export class SkydiveRuntime {
       configuredThreshold: policy.tokenThreshold,
       sessionRunning: facts.activeTurn,
       hasAttachment: false,
+      prompt,
     })) return sessionId
 
     let nextId: string

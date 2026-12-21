@@ -2,6 +2,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   CONTEXT_WINDOW_GUARD_RATIO,
+  FRESH_TASK_RENEWAL_TOKENS,
   agentStatusFrom,
   effectiveContextThreshold,
   emptyAgentStatus,
@@ -10,6 +11,7 @@ import {
   pressureFromUsage,
   readDurableContext,
   shouldRenewContext,
+  isSelfContainedNewTask,
 } from '../src/context-budget.ts'
 
 describe('context budget', () => {
@@ -41,6 +43,31 @@ describe('context budget', () => {
     assert.equal(shouldRenewContext({ ...base, tokens: Number.NaN }), false)
     assert.equal(shouldRenewContext({ ...base, contextWindow: 200_000, tokens: 160_000 }), true, '160k = 80% of 200k')
     assert.equal(shouldRenewContext({ ...base, contextWindow: 200_000, tokens: 159_999 }), false)
+  })
+
+  it('renews a self-contained new task earlier, but keeps continuations and ambiguous references in context', () => {
+    const base = { autoRenew: true, tokens: FRESH_TASK_RENEWAL_TOKENS, contextWindow: 1_000_000, configuredThreshold: 100_000, sessionRunning: false, hasAttachment: false }
+    // Real 21:14 command on the installed voice runtime: starts a new browser task.
+    const fresh = '打开B站搜索影视飓风，然后看他的最新的一个视频。'
+    assert.equal(isSelfContainedNewTask(fresh), true)
+    assert.equal(shouldRenewContext({ ...base, prompt: fresh }), true)
+    assert.equal(shouldRenewContext({ ...base, tokens: FRESH_TASK_RENEWAL_TOKENS - 1, prompt: fresh }), false)
+    assert.equal(shouldRenewContext({ ...base, autoRenew: false, prompt: fresh }), false)
+    assert.equal(shouldRenewContext({ ...base, sessionRunning: true, prompt: fresh }), false)
+    assert.equal(shouldRenewContext({ ...base, hasAttachment: true, prompt: fresh }), false)
+    for (const prompt of [
+      '继续。', '继u。', '下面我要看第一条。', '进一的评论。', '继续打开刚才那个页面。',
+      '打开这个文件。', '把它保存好。', '改成 Chrome 打开。', '为什么打不开？',
+      'Search this page.', 'Open it again.', 'Can you open Chrome for me?',
+    ]) assert.equal(isSelfContainedNewTask(prompt), false, `must retain context for: ${prompt}`)
+    // At the user's configured threshold renewal happens regardless of anaphora (existing policy).
+    assert.equal(shouldRenewContext({ ...base, tokens: 100_000, prompt: '继续。' }), true)
+    assert.equal(isSelfContainedNewTask('Open Chrome and search for tomorrow weather in Beijing.'), true)
+    assert.equal(isSelfContainedNewTask('帮我查一下明天北京天气。'), true)
+    // Real 2026-12-21 restart: this 6-character imperative was left on 70k history.
+    assert.equal(isSelfContainedNewTask('帮我打开油管。'), true)
+    assert.equal(shouldRenewContext({ ...base, prompt: '帮我打开油管。' }), true)
+    assert.equal(isSelfContainedNewTask('Open YouTube.'), true)
   })
 
   it('derives prompt-side pressure from provider usage without counting output twice', () => {

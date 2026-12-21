@@ -1,5 +1,11 @@
 # Changelog
 
+- 1.7.3 shipped-surface cleanup: removed four default-disabled canary modules from the production preset, build entries/package exports and installed profile (`sky-file-dialog`, `cua-progress-guard`, `sky-browser`, `sky-playbook`). Their source/tests remain outside the ship set as opt-in research, so no working default feature was replaced or regressed. Bundled tgz 68,581,597→68,553,826 bytes; install contract now asserts only the actual export surface. No live post-restart transcript yet, so no parity claim against GPT Skydive.
+
+- 1.7.2 tool/context slimming from first1.7.1 restart: voice turn still shipped26 tools although mask allowlisted10; late-registered earshot MCP tools bypassed one-shot `agent/created` snapshot and consumed24,523/45,348 schema chars(54.1%). `tool-mask` now recomputes on `tools/change`, lifts/reinstalls static deny correctly and keeps only desktop allowlist. The real short fresh command“帮我打开油管。” missed the40k renewal gate due to length<10; explicit self-contained verbs now qualify from4 CJK chars/2 English words while anaphora/continuations remain protected. Removed1492 chars of prompt guidance for default-off sky_browser/sky_file_dialog tools. Targeted tests tool-mask4, host/voice20, bundle11, typecheck/build/pack pass; installed1.7.2 pending restart, no post-change live transcript yet.
+
+- 1.7.1 real-run feedback (2026-12-20 evening): latest voice log showed provider TTFT6–12seconds per step dominating a~84s successful browser task; local actions mostly accurate. Added conservative fresh-task context renewal at40k only for self-contained imperative prompts (continuations/anaphora/attachments keep history), filtering evaluative asides such as“确实能用。” so they cannot preempt the task, repairing observed mixed-script“继u。”→“继续。”, and strengthening persona against unconditional counted waits, unnecessary WINDOW_MINIMIZED round-trips and claiming playback from title alone. Host109, voice utterance12, bundle11, typecheck/build/pack pass; installed1.7.1 pending normal restart. Evidence `docs/REAL-RUN-2026-12-20.md`.
+
 Notable releases of Skydive. Earlier development notes are condensed; the source and verification records remain in the repository.
 
 ## Unreleased — full-chain CUA optimization (canary)
