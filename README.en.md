@@ -18,7 +18,7 @@ An open-source, local-first **voice + Computer Use companion** built for [DeepSe
 
 **Tap the mark → spring up → form a droplet → unfold the input bar**
 
-[▶ Unfold](docs/assets/demo-open.mp4) · [▶ Dock](docs/assets/demo-dock.mp4) · [中文](README.md) · [Changelog](CHANGELOG.md) · [Latest release](https://github.com/bandageok1223/dsh-skydive/releases/latest)
+[▶ Unfold](docs/assets/demo-open.mp4) · [▶ Dock](docs/assets/demo-dock.mp4) · [中文](README.md) · [Changelog](CHANGELOG.md) · [Latest release](https://github.com/bandageok1223/dsh-skydive/releases/latest) · [DSH community showcase](https://github.com/deepseek-ai/deepseek-harness/discussions/16297)
 
 </div>
 
@@ -107,7 +107,7 @@ Install the current [v1.7.4 prebuilt bundle](https://github.com/bandageok1223/ds
 dsh plugin add https://github.com/bandageok1223/dsh-skydive/releases/download/v1.7.4/dsh-skydive-1.7.4.tgz
 ```
 
-Alternatively download the `.tgz` from [GitHub Releases](https://github.com/bandageok1223/dsh-skydive/releases/latest) and run `dsh plugin add ./dsh-skydive-1.7.4.tgz`, or choose the file in Desktop **Plugins → Add plugin**. The bundle already includes the desktop helper, voice runtime and Computer Use runtime; no compile step is needed on the user's machine.
+Alternatively download the `.tgz` from [GitHub Releases](https://github.com/bandageok1223/dsh-skydive/releases/latest) and run `dsh plugin add ./dsh-skydive-1.7.4.tgz`, or choose the file in Desktop **Plugins → Add plugin**. The bundle contains the prebuilt plugin and platform runtimes, so no compile step is needed on the user's machine. On first launch it still downloads and verifies the Electron helper runtime (about 124–150 MB, resumable).
 
 ### Optional: local OCR grounding
 

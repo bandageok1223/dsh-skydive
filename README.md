@@ -18,7 +18,7 @@
 
 **轻触标识 → 灵动弹起 → 水珠成形 → 键入栏铺开**
 
-[▶ 水滴展开](docs/assets/demo-open.mp4) · [▶ 丝滑靠边](docs/assets/demo-dock.mp4) · [English](README.en.md) · [更新日志](CHANGELOG.md) · [下载最新版](https://github.com/bandageok1223/dsh-skydive/releases/latest)
+[▶ 水滴展开](docs/assets/demo-open.mp4) · [▶ 丝滑靠边](docs/assets/demo-dock.mp4) · [English](README.en.md) · [更新日志](CHANGELOG.md) · [下载最新版](https://github.com/bandageok1223/dsh-skydive/releases/latest) · [DSH社区展示与讨论](https://github.com/deepseek-ai/deepseek-harness/discussions/16297)
 
 </div>
 
@@ -110,7 +110,7 @@
 dsh plugin add https://github.com/bandageok1223/dsh-skydive/releases/download/v1.7.4/dsh-skydive-1.7.4.tgz
 ```
 
-也可以先从 [GitHub Releases](https://github.com/bandageok1223/dsh-skydive/releases/latest) 下载该 `.tgz`，再执行 `dsh plugin add ./dsh-skydive-1.7.4.tgz`，或在桌面版 **插件 → 添加插件** 中选择文件。安装包自带上屏 helper、语音与 Computer Use 运行时，不需要在用户机器上重新编译。
+也可以先从 [GitHub Releases](https://github.com/bandageok1223/dsh-skydive/releases/latest) 下载该 `.tgz`，再执行 `dsh plugin add ./dsh-skydive-1.7.4.tgz`，或在桌面版 **插件 → 添加插件** 中选择文件。安装包包含预构建插件与各平台运行时，不需要在用户机器上重新编译；首次启动仍会下载并校验 Electron helper 运行时（约 124–150 MB，支持断点续传）。
 
 ### 可选：启用本地 OCR 文字定位
 
