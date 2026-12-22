@@ -104,11 +104,13 @@
 
 **环境**：Windows x64 或 macOS；按 DeepSeek Harness `0.3.0-rc.2` 构建与验证，兼容范围 `>=0.1.7-rc.2 <0.4.0-0`。Linux 可加载后台插件，顶部桌面标识由 Windows/macOS helper 提供。
 
-从 [GitHub Releases](https://github.com/bandageok1223/dsh-skydive/releases/latest) 下载最新的 `dsh-skydive-1.7.0.tgz`，然后：
+直接安装当前 [v1.7.4 预构建包](https://github.com/bandageok1223/dsh-skydive/releases/download/v1.7.4/dsh-skydive-1.7.4.tgz)：
 
 ```sh
-dsh plugin add ./dsh-skydive-1.7.0.tgz
+dsh plugin add https://github.com/bandageok1223/dsh-skydive/releases/download/v1.7.4/dsh-skydive-1.7.4.tgz
 ```
+
+也可以先从 [GitHub Releases](https://github.com/bandageok1223/dsh-skydive/releases/latest) 下载该 `.tgz`，再执行 `dsh plugin add ./dsh-skydive-1.7.4.tgz`，或在桌面版 **插件 → 添加插件** 中选择文件。安装包自带上屏 helper、语音与 Computer Use 运行时，不需要在用户机器上重新编译。
 
 ### 可选：启用本地 OCR 文字定位
 
@@ -130,8 +132,8 @@ git clone https://github.com/bandageok1223/dsh-skydive.git
 cd dsh-skydive
 pnpm install
 pnpm build
-pnpm --filter dsh-skydive run pack -- --version 1.7.0
-dsh plugin add ./dsh-skydive-1.7.0.tgz
+pnpm --filter dsh-skydive run pack -- --version 1.7.4
+dsh plugin add ./dsh-skydive-1.7.4.tgz
 ```
 
 也可以在桌面版插件页直接添加生成的 tarball。首次启动会自动下载并校验 Electron helper 运行时（约 124–150 MB，支持断点续传）。Windows 上替换已安装版本前，先在插件页停用正在运行的 Skydive helper；更新后正常重启 DeepSeek Harness，确保载入新 bundle 与提示词。

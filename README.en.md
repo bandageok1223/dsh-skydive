@@ -101,11 +101,13 @@ If you try it on a real workflow and something is misrecognized, clicked at the 
 
 **Requirements:** Windows x64 or macOS; built and verified against DeepSeek Harness `0.3.0-rc.2`, compatible range `>=0.1.7-rc.2 <0.4.0-0`. Linux can load host plugins; the top overlay is provided on Windows/macOS.
 
-Download `dsh-skydive-1.7.0.tgz` from [GitHub Releases](https://github.com/bandageok1223/dsh-skydive/releases/latest):
+Install the current [v1.7.4 prebuilt bundle](https://github.com/bandageok1223/dsh-skydive/releases/download/v1.7.4/dsh-skydive-1.7.4.tgz) directly:
 
 ```sh
-dsh plugin add ./dsh-skydive-1.7.0.tgz
+dsh plugin add https://github.com/bandageok1223/dsh-skydive/releases/download/v1.7.4/dsh-skydive-1.7.4.tgz
 ```
+
+Alternatively download the `.tgz` from [GitHub Releases](https://github.com/bandageok1223/dsh-skydive/releases/latest) and run `dsh plugin add ./dsh-skydive-1.7.4.tgz`, or choose the file in Desktop **Plugins → Add plugin**. The bundle already includes the desktop helper, voice runtime and Computer Use runtime; no compile step is needed on the user's machine.
 
 ### Optional: local OCR grounding
 
@@ -127,8 +129,8 @@ git clone https://github.com/bandageok1223/dsh-skydive.git
 cd dsh-skydive
 pnpm install
 pnpm build
-pnpm --filter dsh-skydive run pack -- --version 1.7.0
-dsh plugin add ./dsh-skydive-1.7.0.tgz
+pnpm --filter dsh-skydive run pack -- --version 1.7.4
+dsh plugin add ./dsh-skydive-1.7.4.tgz
 ```
 
 You can also add the generated tarball from the desktop plugin page. On first launch the helper downloads and verifies its Electron runtime (about 124–150 MB, resumable). On Windows, disable a running helper before replacing its bundle; after updating, restart DeepSeek Harness normally so the new modules and prompt are loaded.
