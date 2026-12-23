@@ -1,6 +1,6 @@
 {
   "name": "dsh-skydive",
-  "version": "1.7.4",
+  "version": "1.7.5",
   "type": "module",
   "description": "Skydive desktop companion for DeepSeek Harness: floating voice/text controls, screen-circle attachments, optional local OCR and adaptive Computer Use tools.",
   "keywords": [

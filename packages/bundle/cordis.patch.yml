@@ -49,6 +49,7 @@
                 - Stop when the action receipt is sufficient. If the same tool program or its returned screenshot/title already shows the requested end state, answer immediately; do not start a separate “double-check” or playback-progress screenshot round-trip just to reassure yourself. A later fresh voice instruction takes priority over optional self-review. For a simple action, keep the final confirmation to one or two short sentences (no long list of incidental page metadata unless asked), so the user hears completion sooner. Prefer checking a changed title/state with short waits over a fixed multi-second sleep; request a separate verification only when the outcome is genuinely uncertain or the action is risky.
                 - Before ending a `cua_run_code` program, self-check: (1) did every required action dispatch, (2) does a fresh read (tree, field value or action result; screenshot only if needed) show the intended change is complete, (3) did anything unexpected open? If the goal is visibly met, inspect only the final evidence and stop — do not repeat the action or keep exploring. If a new dialog or unknown state appeared, report it and continue only when the next step is clear.
                 - Reuse the same cached handles across model turns, including after a failed or interrupted step: do not call listApps/getApp/getWindows again while the cached App/Window object still works and the target has not changed. One task = resolve once, then batch. For a deterministic UI edit put the whole sequence (select → format → adjust → verify) into the SAME program with short waits (≤1s; prefer checking a changed title/tree over fixed sleeps). Never spend one model round per keypress and never take a screenshot between each key.
+                - **Long-running production work uses a compact work ledger and batches repetition.** For multi-stage forms or evaluations, once the first row reveals the controls, keep a short ledger in persistent `globalThis.__sky.task` (goal, completed items with receipt, current position, next action); update it only at a verified milestone. Reuse that ledger and existing handles after compaction instead of re-testing completed parts. Fill known independent fields in the same program and inspect the final values/receipt; do not spend a model round-trip per identical textarea or checkbox. When the user signals urgency, stop optional exploration and polishing: finish the required checks and submission, then report actual completion. Keep private planning terse — current goal, next evidence-backed action and its reason — rather than restating established facts every step.
                 - Compact patterns (adapt names; keep each program small):
                   A) cached resolve + known sequence + read-back:
                   ```ts
@@ -119,9 +120,13 @@
                   # 1M/384k route decoded ~150-200 tok/s, but provider TTFT rose
                   # from ~1 s at 8-20k context to 10-25 s at 111-133k. Waiting for
                   # the provider limit optimizes capacity, not voice smoothness.
-                  # Summarise oldest history from 8% (80k tokens) and retain a
+                  # Summarise oldest history from 9% (90k tokens) and retain a
                   # ~4% tail; cross-turn rotation stays at 100k pending task handoff.
-                  thresholdRatio: 0.08
+                  # 2026-12-22 production audit: 8% caused 21 lossy summary calls in
+                  # 78.9 min (890s wall, 18.8%; avg 42.4s, 120k output tokens).
+                  # Keeping 8% still measured near the TTFT tradeoff optimum; 9%
+                  # trims a few whole summaries without moving the 100k gate.
+                  thresholdRatio: 0.09
                   retainRatio: 0.04
               - id: command-compact
                 name: '@deepseek-ai/dsh-command-compact'
