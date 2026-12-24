@@ -814,7 +814,10 @@ function readPermission(dir: string): { preset: PermissionPreset; fallback: bool
   try {
     raw = readFileSync(join(dir, PERMISSION_FILE), 'utf8')
   } catch (error) {
-    if (isEnoent(error)) return { preset: 'danger-full-access', fallback: false }
+    // A fresh profile has not consented to unrestricted shell/GUI access.
+    // Start with the workspace-write approval preset; danger-full-access is
+    // honored only when the user explicitly selects and persists it.
+    if (isEnoent(error)) return { preset: 'workspace-write', fallback: false }
     return { preset: 'workspace-write', fallback: true }
   }
   let parsed: unknown

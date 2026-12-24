@@ -69,7 +69,7 @@ describe('voice utterance hygiene (post-ASR, pre-dispatch)', () => {
   })
 
   it('preempts only explicit corrections/negations while busy', () => {
-    for (const text of ['先别打开，改成搜索', '不要保存', '不对，应该点左边', '重新来一次', '换成 Chrome', 'Wait, actually open the other file', "Don't close it"]) {
+    for (const text of ['先别打开，改成搜索', '不要保存', '不对，应该点左边', '重新来一次', '换成 Chrome', 'Wait, actually open the other file', "Don't close it", 'Please do not close the window', '不要关闭窗口']) {
       assert.equal(classifyVoiceUtterance(text, { busy: true }).action, 'interrupt', `expected interrupt for ${text}`)
     }
     for (const observed of [
@@ -90,6 +90,16 @@ describe('voice utterance hygiene (post-ASR, pre-dispatch)', () => {
     }
     // While idle these are ordinary requests, never interrupt decisions.
     assert.equal(classifyVoiceUtterance('改成 Chrome 打开', { busy: false }).action, 'command')
+  })
+
+  it('does not cancel a busy turn for negated stopping or questions about stopping', () => {
+    for (const text of [
+      '千万不要停止', '请不要停止', '能不能不要停止', '别停止', '你刚才为什么停止了？',
+      '停止位置不要动', 'do not stop', 'never stop', 'why did you stop?',
+    ]) {
+      assert.equal(classifyVoiceUtterance(text, { busy: true }).action, 'command', `must not preempt: ${text}`)
+    }
+    assert.equal(classifyVoiceUtterance('千万不要停止，改成搜索', { busy: true }).action, 'interrupt')
   })
 
   it('carries the observed multi-utterance task without losing the actionable words', () => {

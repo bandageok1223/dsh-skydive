@@ -24,7 +24,7 @@ function dir(name: string): string {
 describe('profile preferences', () => {
   it('uses the shipped defaults when the profile files are missing', () => {
     const store = new ProfileStore(dir('empty'))
-    assert.equal(store.permission(), 'danger-full-access')
+    assert.equal(store.permission(), 'workspace-write')
     assert.equal(store.permissionFallback(), false)
     // No fallback installed yet: the shipped pair is what an unpicked track starts on.
     assert.deepEqual(store.models().overlay, DEFAULT_MODEL)

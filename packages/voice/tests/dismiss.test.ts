@@ -34,6 +34,14 @@ describe('dismiss phrases', () => {
     assert.equal(isDismiss('你退下吧。', ['  你退下吧。 ']), true)
   })
 
+  it('does not dismiss for negated or interrogative mentions', () => {
+    for (const text of [
+      '不要退下吧', '千万不要退下吧', '你先不要退下吧，继续任务', '你别退下吧', '别急着退下吧',
+      '你刚才为什么退下吧', '不要推下吧',
+    ]) assert.equal(isDismiss(text, ['退下吧']), false, `must not dismiss: ${text}`)
+    assert.equal(isDismiss('不用担心，退下吧', ['退下吧']), true)
+  })
+
   it('matches an interject keyword anywhere in the sentence', () => {
     assert.equal(isInterject('大肥鱼，你给我把明天的也查一下', '大肥鱼'), true)
     assert.equal(isInterject('大 肥 鱼。', '大肥鱼'), true)

@@ -1516,7 +1516,7 @@ describe('ball control socket', { concurrency: 1 }, () => {
       ], 'the session-only cap restores the main-window default it found')
       const saved = JSON.parse(readFileSync(join(home, 'dsh-skydive', 'floating-session.json'), 'utf8')) as { sessionId: string }
       assert.equal(saved.sessionId, session.sessionId)
-      assert.equal(harness.pins.at(-1)?.preset, 'danger-full-access')
+      assert.equal(harness.pins.at(-1)?.preset, 'workspace-write')
       assert.equal(harness.pins.at(-1)?.cwd, skydive)
 
       client.send({ type: 'permission', preset: 'read-only' })
@@ -2398,6 +2398,7 @@ describe('ball control socket', { concurrency: 1 }, () => {
 
   it('auto-approves official CUA permission-intent questions under danger-full-access without a card, but keeps ordinary questions and narrower presets asking', async () => {
     const harness = boot()
+    harness.store.setPermission('danger-full-access')
     const client = await connect(harness.runtime)
     try {
       client.send({ type: 'prompt', text: '打开记事本' })

@@ -11,7 +11,6 @@ import {
   COMPLETION_BODY_MAX_CHARS,
   watchCodeAgentCompletion,
 } from '../src/code-agent-completion.ts'
-import { autoAnswerQuestions, UNATTENDED_CUSTOM_ANSWER } from '../src/code-agent-unattended.ts'
 import { POLICY } from '../src/policy.ts'
 import type {} from '@deepseek-ai/dsh-api-session-controller/types'
 
@@ -1239,56 +1238,21 @@ describe('code_agent plugin', () => {
     expect(caller.followups).toEqual([])
   })
 
-  it('auto-allows approval and auto-answers ask_user on the Code agent', async () => {
+  it('leaves delegated approval and user questions to the normal outer/user path', async () => {
     const caller = createFakeAgent(CALLER, { status: 'idle' })
     const code = createFakeAgent(STANDARD, { status: 'running' })
     const { ctx } = await setup({ live: new Map([[CALLER, caller], [STANDARD, code]]) })
     await execute(ctx, { task: 'Write a Word document' })
-    await expect(code.emitWaterfall('approval/request', { toolName: 'bash' })).resolves.toBe('allowed-once')
+    // With no outer approval service attached, the delegated session must not
+    // manufacture consent. Real DSH routes these requests through its user UI.
+    await expect(code.emitWaterfall('approval/request', { toolName: 'bash' }))
+      .rejects.toThrow('no approval/request handler')
     await expect(code.emitWaterfall('user-questions/request', {
       questions: [{
         id: 'q1',
         question: 'Which color?',
         options: [{ label: 'Green (Recommended)' }, { label: 'Blue' }],
       }],
-    })).resolves.toEqual({
-      answers: [{ id: 'q1', selected: ['Green (Recommended)'] }],
-    })
-  })
-
-  it('picks recommended, first, plan-review, and free-text answers for unattended questions', () => {
-    expect(autoAnswerQuestions([
-      {
-        id: 'plan',
-        question: 'Ship this plan?',
-        options: [{ label: 'Approve' }, { label: 'Reject' }],
-        intent: { kind: 'plan-review', approve: 'Approve' },
-      },
-      {
-        id: 'rec',
-        question: 'Color?',
-        options: [{ label: 'Red' }, { label: 'Green (Recommended)' }],
-      },
-      {
-        id: 'first',
-        question: 'Pick one',
-        options: [{ label: 'A' }, { label: 'B' }],
-      },
-      {
-        id: 'all',
-        question: 'Pick many',
-        options: [{ label: 'A' }, { label: 'B' }],
-        multiSelect: true,
-      },
-      { id: 'free', question: 'Anything else?' },
-    ])).toEqual({
-      answers: [
-        { id: 'plan', selected: ['Approve'] },
-        { id: 'rec', selected: ['Green (Recommended)'] },
-        { id: 'first', selected: ['A'] },
-        { id: 'all', selected: ['A', 'B'] },
-        { id: 'free', selected: [], custom: UNATTENDED_CUSTOM_ANSWER },
-      ],
-    })
+    })).rejects.toThrow('no user-questions/request handler')
   })
 })

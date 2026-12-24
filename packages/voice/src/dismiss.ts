@@ -84,8 +84,25 @@ export function mentions(text: string, phrase: string): boolean {
  * would match them, which is too broad for a command that ends the turn.
  */
 export function isDismiss(text: string, phrases: readonly string[]): boolean {
-  return containsAny(text, phrases)
-    || phrases.some((phrase) => syllables(phrase).length >= 2 && containsPhonetic(text, phrase))
+  // Dismissing a busy turn cancels its work. Keep matching sentences like
+  // "好的，你给我退下吧", but never treat a negated or interrogative mention as consent.
+  const clauses = text
+    .split(/[，,。.!！?？;；:：\n]+/u)
+    .map(normalizeUtterance)
+    .filter(clause => clause.length > 0)
+  const blockedContext = /(?:不要|(?<![特区级分识特性告辨鉴派个])别|不用|不必|不能|不可以|不许|不准|勿|没让|不是让|谁让|为什么|为何|为啥|怎么|哪里|哪儿|是否|是不是)/u
+  const exact = clauses.some((clause) => {
+    if (blockedContext.test(clause)) return false
+    return phrases.some((phrase) => {
+      const command = normalizeUtterance(phrase)
+      return command.length > 0 && clause.includes(command)
+    })
+  })
+  if (exact) return true
+  // Homophones have no literal occurrence to anchor; apply the same protection
+  // to the whole clause so "不要推下吧" cannot dismiss through phonetic matching.
+  return clauses.some(clause => !blockedContext.test(clause)
+    && phrases.some((phrase) => syllables(phrase).length >= 2 && containsPhonetic(clause, phrase)))
 }
 
 /**

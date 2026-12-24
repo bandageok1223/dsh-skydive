@@ -104,8 +104,25 @@ const STOP_WORDS = new Set([
   'stop', 'cancel', 'abort', 'halt', 'enough',
 ])
 
-/** Explicit correction / cancellation while busy: these *should* preempt. */
-const INTERRUPT_CUE = /(?:(?<![特区级类分识特性告辨鉴派个])别(?=(?:再|先)?(?:打|开|关|删|改|换|弄|做|动|点|按|保|存|发|调|清|取|加|减|放|缩|继|停|用|切|退|返|选|输|复|粘|下|上|移|拖|画|播|记|写|读|查|找|看|听|说|买|订|付|转))|(?<!要)不要(?!忘|紧|急|担心|害怕|客气|钱)|不用(?!谢|担心|着急|急|怕|客气)|甭|取消|停下|停一下|暂停|停止(?!位置)|(?<!对)不对(?![吗嘛吧？?])|错了|(?<!是)不是(?:这个|这样|那个)(?![吗嘛？?])|改成|改为|换成|换掉|重新(?:来|做|打开|开始|执行|弄|保存|说)|重来|从头|撤销|撤回|回退|先不要|不(?:是|对)了|\b(?:stop|cancel|abort|halt|actually|instead|don'?t|do\s+not|never|wrong|undo|reset|redo|start\s+over|not\s+that)\b)/iu
+/** Negated stopping is a request to continue, never a cue to cancel the turn. */
+const PROTECTED_NON_STOP = /(?:(?:千万|千万要|千万别|一定|请|务必)?(?:不要|别|勿|不能|不可以)(?:再|先|马上|立即|立刻|轻易|随便|提前|现在)*(?:停下来|停一下|停止|暂停|中止|终止|停下|停)|\b(?:do\s+not|don['’]?t|never|cannot|can['’]?t|won['’]?t)\s+(?:ever\s+)?(?:stop|halt|cancel|abort|pause|quit|end)\b)/giu
+
+/**
+ * Explicit correction while busy, anchored to the beginning of a clause after
+ * optional polite/filler prefixes. Unanchored cue words misread questions and
+ * negated quotations ("why did you stop", "千万不要停止") as cancellation.
+ */
+const INTERRUPT_CUE = /^(?:(?:请|麻烦|先|赶紧|快|立刻|马上|现在|你|您|给我|喂|嗯|呃|啊|哦|wait|please|ok|okay)[\s，,、]*)*(?:(?<![特区级类分识特性告辨鉴派个])别(?=(?:再|先)?(?:打|开|关|删|改|换|弄|做|动|点|按|保|存|发|调|清|取|加|减|放|缩|继|停|用|切|退|返|选|输|复|粘|下|上|移|拖|画|播|记|写|读|查|找|看|听|说|买|订|付|转))|(?<!要)不要(?!忘|紧|急|担心|害怕|客气|钱)|不用(?!谢|担心|着急|急|怕|客气)|甭|取消|停下|停一下|暂停|停止(?!位置)|(?<!对)不对(?![吗嘛吧？?])|错了|(?<!是)不是(?:这个|这样|那个)(?![吗嘛？?])|改成|改为|换成|换掉|重新(?:来|做|打开|开始|执行|弄|保存|说)|重来|从头|撤销|撤回|回退|先不要|不(?:是|对)了|\b(?:stop|cancel|abort|halt|actually|instead|don['’]?t|do\s+not|wrong|undo|reset|redo|start\s+over|not\s+that)\b)/iu
+
+function hasInterruptCue(text: string): boolean {
+  // Remove only the negated stop phrase; any separate correction such as
+  // "千万不要停止，改成搜索" must still be allowed to preempt.
+  const withoutProtected = text.replace(PROTECTED_NON_STOP, ' ')
+  return withoutProtected
+    .split(/[，,。；;！!？?\n]+/u)
+    .map(clause => clause.trim())
+    .some(clause => clause.length > 0 && INTERRUPT_CUE.test(clause))
+}
 
 /**
  * Strip leading fillers and courtesy acknowledgements while keeping the actual task.
@@ -165,7 +182,7 @@ export function classifyVoiceUtterance(raw: string, options: ClassifyUtteranceOp
   if (STOP_WORDS.has(normalized) || STOP_WORDS.has(normalized.replace(/[了吧啊呀啦嘛呢]+$/u, ''))) {
     return { action: 'stop', text: cleaned }
   }
-  if (options.busy && INTERRUPT_CUE.test(cleaned)) {
+  if (options.busy && hasInterruptCue(cleaned)) {
     return { action: 'interrupt', text: cleaned }
   }
   return { action: 'command', text: cleaned }

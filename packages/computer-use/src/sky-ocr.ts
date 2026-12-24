@@ -344,6 +344,27 @@ export function skyOcrTextSimilarity(query: string, candidate: string): number {
   return normalizedSequenceRatio(normalizeSkyOcrText(query), normalizeSkyOcrText(candidate))
 }
 
+/**
+ * Surface text similarity cannot distinguish a command from its negation.
+ * Locate only considers labels with compatible polarity and uses exact matching
+ * for short ASCII controls ("Save", "start", "open") where one prefix changes
+ * the action. False negatives are safer here than returning a confident center
+ * for the opposite button. The two arguments are already normalized.
+ */
+export function skyOcrLabelsCompatible(queryNormalized: string, candidateNormalized: string): boolean {
+  if (queryNormalized === candidateNormalized) return true
+  const negative = (text: string): boolean => {
+    if (/[不未非无没勿别莫禁否]/u.test(text) || /(?:取消|禁止|失败|错误|禁用|关闭)/u.test(text)) return true
+    if (!/^[a-z0-9]+$/u.test(text)) return false
+    return /^(?:un[a-z]+|non[a-z]+|not[a-z]+|never[a-z]+|without[a-z]+|cannot|dont|doesnt|didnt|wont|disabled|inactive|invalid|unavailable|failed|error|canceled|cancelled|stopped|denied)$/u.test(text)
+  }
+  if (negative(queryNormalized) !== negative(candidateNormalized)) return false
+  const ascii = /^[a-z0-9]+$/u
+  if (ascii.test(queryNormalized) && ascii.test(candidateNormalized)
+    && (queryNormalized.length <= 6 || candidateNormalized.length <= 6)) return false
+  return true
+}
+
 function defaultPythonCandidates(env: NodeJS.ProcessEnv): readonly string[] {
   const candidates: string[] = []
   const local = env.LOCALAPPDATA
@@ -554,7 +575,7 @@ function rankCandidates(
     const normalizedText = normalizeSkyOcrText(detection.text)
     const similarity = normalizedSequenceRatio(queryNormalized, normalizedText)
     return { detection, normalizedText, similarity }
-  })
+  }).filter(item => skyOcrLabelsCompatible(queryNormalized, item.normalizedText))
   scored.sort((left, right) => (
     right.similarity - left.similarity
     || right.detection.score - left.detection.score

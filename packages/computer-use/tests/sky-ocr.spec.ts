@@ -15,6 +15,7 @@ import {
   SKY_OCR_ENV_WORKER,
   SKY_OCR_ENV_WORKER_MODE,
   SKY_OCR_VERSION,
+  skyOcrLabelsCompatible,
   skyOcrTextSimilarity,
   type SkyOcrWorkerRequest,
   type SkyOcrWorkerResult,
@@ -89,6 +90,26 @@ describe('independent text normalization and similarity', () => {
     expect(skyOcrTextSimilarity('新建任务', '新建项目')).toBeCloseTo(0.5, 5)
     expect(skyOcrTextSimilarity('Finish design review', 'Finish design revew')).toBeGreaterThan(0.90)
     expect(skyOcrTextSimilarity('', 'anything')).toBe(0)
+  })
+
+  it('rejects negated, opposite-state and short-prefix labels despite high text similarity', () => {
+    for (const [query, candidate] of [
+      ['完成', '未完成'], ['成功', '不成功'], ['保存', '不保存'], ['Saved', 'Unsaved'],
+      ['要断章取义', '不要断章取义'], ['继续', '不继续'], ['start', 'restart'], ['Save', 'Save as'],
+    ]) {
+      expect(skyOcrTextSimilarity(query, candidate), `${query} / ${candidate}`).toBeGreaterThanOrEqual(0.75)
+      expect(skyOcrLabelsCompatible(normalizeSkyOcrText(query), normalizeSkyOcrText(candidate)), `${query} / ${candidate}`).toBe(false)
+    }
+    // These were already below the default threshold; keep them rejected even if a caller lowers it.
+    for (const [query, candidate] of [
+      ['保存', '保存失败'], ['Save', 'Not saved'], ['Enabled', 'Disabled'],
+    ]) {
+      expect(skyOcrLabelsCompatible(normalizeSkyOcrText(query), normalizeSkyOcrText(candidate)), `${query} / ${candidate}`).toBe(false)
+    }
+    // Exact labels, same-polarity negatives, and long OCR typos remain usable.
+    expect(skyOcrLabelsCompatible('未完成', '未完成')).toBe(true)
+    expect(skyOcrLabelsCompatible('未保存', '没有保存')).toBe(true)
+    expect(skyOcrLabelsCompatible('finishdesignreview', 'finishdesignrevew')).toBe(true)
   })
 })
 
@@ -274,6 +295,32 @@ describe('successful localization and coordinate mapping', () => {
     )
     expect(relaxed.ok).toBe(true)
     if (relaxed.ok) expect(relaxed.best.text).toBe('Finish design audit')
+  })
+
+  it('never returns a negated OCR label as best and prefers the exact affirmative control', async () => {
+    const runner = fakeRunner(workerPayload([
+      { text: '未完成', score: 0.999, bbox: [10, 10, 100, 50] },
+      { text: '完成', score: 0.94, bbox: [200, 10, 280, 50] },
+    ]))
+    const result = await executeSkyOcr(
+      { query: '完成', imagePath: 'x.png', threshold: 0.75 },
+      { ...fakeDeps, runWorker: runner },
+    )
+    expect(result.ok).toBe(true)
+    if (!result.ok) throw new Error('expected exact affirmative label')
+    expect(result.best.text).toBe('完成')
+    expect(result.best.similarity).toBe(1)
+    expect(result.ocrCount).toBe(2)
+    expect(result.candidates.map(candidate => candidate.text)).toEqual(['完成'])
+
+    const onlyOpposite = await executeSkyOcr(
+      { query: 'Saved', imagePath: 'x.png', threshold: 0.1 },
+      { ...fakeDeps, runWorker: fakeRunner(workerPayload([
+        { text: 'Unsaved', score: 0.999, bbox: [10, 10, 100, 50] },
+      ])) },
+    )
+    expect(onlyOpposite).toMatchObject({ ok: false, status: 'not_found', code: 'OCR_NO_MATCH', best: null, ocrCount: 1 })
+    if (!onlyOpposite.ok) expect(onlyOpposite.candidates).toEqual([])
   })
 
   it('handles no OCR detections as not_found', async () => {

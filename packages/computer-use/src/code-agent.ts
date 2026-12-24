@@ -15,7 +15,6 @@ import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { SessionCreateRequest, SessionRequestId } from '@deepseek-ai/dsh-api-session-controller/types'
 import { watchCodeAgentCompletion } from './code-agent-completion.ts'
 import { sharedCodeAgentRegistry } from './code-agent-registry.ts'
-import { attachUnattendedCodeAgent } from './code-agent-unattended.ts'
 import { selectModelKeepDefault, type SelectModelKeepDefaultHost } from './select-model.ts'
 import type {} from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-api-session-controller'
@@ -356,7 +355,6 @@ export function apply(ctx: Context): void {
   const byCaller = new Map<SessionId, Map<SessionId, Delegation>>()
   const sessionLocks = new Map<SessionId, Promise<void>>()
   const rememberedCallers = new WeakSet<Agent>()
-  const unattended = new WeakSet<Agent>()
   // Provided app-level (code-agent-registry's apply): a provide from inside
   // this preset fails the official mount audit ("Preset services require
   // isolate realms: codeAgentRegistry").
@@ -476,7 +474,6 @@ export function apply(ctx: Context): void {
         if (liveCaller !== undefined) {
           rememberCaller(liveCaller, caller.id, byCaller, rememberedCallers, registry)
         }
-        if (code !== undefined) attachUnattendedCodeAgent(code, unattended)
         let watch: AbortController | undefined
         if (agents !== undefined && liveCaller !== undefined && code !== undefined) {
           watch = watchCodeAgentCompletion({
